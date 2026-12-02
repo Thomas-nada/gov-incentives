@@ -235,6 +235,7 @@ const NAV = [
   { id: 'epochs',   label: 'Epochs',   icon: 'calendar-range' },
   { id: 'explorer', label: 'Explorer', icon: 'table-2' },
   { id: 'docs',     label: 'Docs',     icon: 'book-open' },
+  { id: 'simulator', label: 'Simulator', icon: 'flask-conical', href: 'simulator/' },
 ];
 
 function renderHeader(view) {
@@ -257,7 +258,7 @@ function renderHeader(view) {
 
         <nav class="hidden lg:flex items-center gap-0.5 ml-4" aria-label="Primary">
           ${NAV.map(l => `
-            <a href="#${l.id}" class="nav-link ${view === l.id ? 'nav-link-active' : ''}">
+            <a href="${l.href || '#' + l.id}" class="nav-link ${view === l.id ? 'nav-link-active' : ''}">
               <i data-lucide="${l.icon}" class="w-3.5 h-3.5"></i>${l.label}
             </a>`).join('')}
         </nav>
@@ -276,7 +277,7 @@ function renderHeader(view) {
     <div class="lg:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-x-auto">
       <div class="flex items-center gap-1 px-3 py-1.5 min-w-max">
         ${NAV.map(l => `
-          <a href="#${l.id}" class="nav-link text-xs ${view === l.id ? 'nav-link-active' : ''}">
+          <a href="${l.href || '#' + l.id}" class="nav-link text-xs ${view === l.id ? 'nav-link-active' : ''}">
             <i data-lucide="${l.icon}" class="w-3.5 h-3.5"></i>${l.label}
           </a>`).join('')}
       </div>
@@ -390,6 +391,7 @@ function renderFooter() {
         ])}
         ${footerColumn('Resources', [
           ['Documentation', '#docs'], ['Eligibility rules', '#docs'],
+          ['Mainnet simulator', 'simulator/'],
           ['Treasury stake pool', p.stake_pool ? explorer.pool(p.stake_pool.pool_id) : '#docs', true],
           ['Service status', p.status_url || '#docs', true],
         ])}
