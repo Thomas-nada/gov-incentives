@@ -290,17 +290,21 @@ function actionsOf(w, rule) {
     ? a.end != null && a.outcome !== 'dropped' && a.end - 1 >= w.s && a.end - 1 <= w.e
     : a.proposed >= w.s && a.proposed <= w.e);
 }
+// The committee cannot vote on changes to its own membership or on no-confidence motions.
+const ccCanVote = a => a.type !== 'NewCommittee' && a.type !== 'NoConfidence';
+// Before the Plomin hard fork (epoch 537) DReps could only vote on info actions.
+const drepCanVote = a => a.type === 'InfoAction' || !(a.end != null && a.end <= 537);
 function evalWindow(w, c) {
   const acts = actionsOf(w, c.rule), pow = D.power[w.e];
   let pool = 0;
   for (let e = w.s; e <= w.e; e++) { const ep = EP.get(e); if (ep) pool += c.model === '2' ? c.withdraw / EPY : epochYield(ep, c.S, c.pledged, c.margin, c.ops / EPY).net; }
   const cnt = new Map(), ccCnt = new Map();
-  for (const a of acts) {
-    for (const [i,, ve] of a.votes) if (ve <= w.e) cnt.set(i, (cnt.get(i) || 0) + 1);
-    for (const [i,, ve] of a.cc) if (ve <= w.e) ccCnt.set(i, (ccCnt.get(i) || 0) + 1);
-  }
+  // only proposals a role is allowed to vote on count for that role
+  const dActs = acts.filter(drepCanVote), cActs = acts.filter(ccCanVote);
+  for (const a of dActs) for (const [i,, ve] of a.votes) if (ve <= w.e) cnt.set(i, (cnt.get(i) || 0) + 1);
+  for (const a of cActs) for (const [i,, ve] of a.cc) if (ve <= w.e) ccCnt.set(i, (ccCnt.get(i) || 0) + 1);
   const reg = Object.keys(pow).filter(k => !k.startsWith('drep_')).map(Number);
-  const n = acts.length, pays = n > 0 || c.empty === 'vacuous';
+  const n = dActs.length, nC = cActs.length, pays = n > 0 || c.empty === 'vacuous', paysC = nC > 0 || c.empty === 'vacuous';
   const votedAll = pays ? reg.filter(i => (cnt.get(i) || 0) === n) : [];
   const full = votedAll.filter(i => pow[i] >= c.floor).sort((a, b) => pow[b] - pow[a]);
   const below = votedAll.length - full.length;
@@ -308,14 +312,14 @@ function evalWindow(w, c) {
   const paid = full.slice(0, c.cap);
   const share = pool * c.split / c.cap, ccShare = pool * (1 - c.split) / D.committeeSeats;
   const ccActive = D.cc.map((_, i) => i).filter(i => ccCnt.has(i) || (CCSPAN[i] && CCSPAN[i][0] <= w.e && CCSPAN[i][1] >= w.s));
-  const ccIds = !pays ? [] : n === 0 ? ccActive.slice(0, D.committeeSeats) : [...ccCnt.entries()].filter(e => e[1] === n).map(e => e[0]).slice(0, D.committeeSeats);
-  const ccPaid = !pays ? 0 : n === 0 ? D.committeeSeats : ccIds.length;
+  const ccIds = !paysC ? [] : nC === 0 ? ccActive.slice(0, D.committeeSeats) : [...ccCnt.entries()].filter(e => e[1] === nC).map(e => e[0]).slice(0, D.committeeSeats);
+  const ccPaid = !paysC ? 0 : nC === 0 ? D.committeeSeats : ccIds.length;
   // nothing is paid automatically: each eligible account must claim through the portal before the deadline
   // the claim rate is applied as an average, so no named account is shown as having claimed or not
   const claimedN = paid.length * c.claim, ccClaimedN = ccPaid * c.claim;
   const out = claimedN * share + ccClaimedN * ccShare;
   const unclaimed = paid.length * share + ccPaid * ccShare - out, claimOpen = w.e + CLAIM_EPOCHS > D.lastEpoch;
-  return { w, acts, pool, n, reg: reg.length, full, paid, missedOne, below, share, ccShare, ccPaid, ccIds, ccActive, ccCnt, claimedN, ccClaimedN, unclaimed, claimOpen, out, amtOf: () => share, ccAmtOf: () => ccShare, ccOut: ccClaimedN * ccShare, reserve: pool - out,
+  return { w, acts, pool, n, nC, reg: reg.length, full, paid, missedOne, below, share, ccShare, ccPaid, ccIds, ccActive, ccCnt, claimedN, ccClaimedN, unclaimed, claimOpen, out, amtOf: () => share, ccAmtOf: () => ccShare, ccOut: ccClaimedN * ccShare, reserve: pool - out,
            cutoff: paid.length === c.cap ? pow[paid[paid.length - 1]] : 0, pow, cnt };
 }
 
@@ -484,7 +488,7 @@ function render() {
   $('winTitle').textContent = `Epochs ${r.w.s}–${r.w.e}`;
   $('winSummary').innerHTML = r.n === 0
     ? (c.empty === 'vacuous' ? `No governance action fell in this window, so every registered DRep "voted on all of them". The top ${r.paid.length} by voting power above the floor can each claim <b>${ada(r.share)}</b> for doing nothing. About ${Math.round(r.claimedN)} of them are expected to.${r.claimOpen ? ` Claims stay open until the end of epoch ${r.w.e + CLAIM_EPOCHS}.` : ''}` : `No governance action fell in this window. The whole ${ada(r.pool)} pool ${m2 ? 'stays unpaid' : 'returns to the treasury'}.`)
-    : `${r.n} action${r.n > 1 ? 's' : ''}. <b>${r.full.length}</b> of ${r.reg} registered DReps voted on all of them with at least ${ada(c.floor)} of voting power${r.below ? `; ${r.below} more voted on all but sit below the floor` : ''}${r.n > 1 ? `, and ${r.missedOne} missed exactly one` : ''}. ${r.paid.length} are eligible to claim <b>${ada(r.share)}</b> each${r.cutoff ? `, with the cut-off at ${ada(r.cutoff)} of voting power` : `, leaving ${c.cap - r.paid.length} slots unfilled`}. ${r.ccPaid} of ${D.committeeSeats} committee seats are eligible for ${ada(r.ccShare)} each. At the assumed claim rate about <b>${Math.round(r.claimedN)}</b> DReps and <b>${Math.round(r.ccClaimedN)}</b> committee members go on to claim${r.claimOpen ? ` (claims for this window stay open until the end of epoch ${r.w.e + CLAIM_EPOCHS})` : ''}; ${ada(r.unclaimed)} is left unclaimed. In total ${ada(r.reserve)} ${m2 ? 'is unpaid' : 'returns to the treasury'}.`;
+    : `${r.n} action${r.n > 1 ? 's' : ''}. <b>${r.full.length}</b> of ${r.reg} registered DReps voted on all of them with at least ${ada(c.floor)} of voting power${r.below ? `; ${r.below} more voted on all but sit below the floor` : ''}${r.n > 1 ? `, and ${r.missedOne} missed exactly one` : ''}. ${r.paid.length} are eligible to claim <b>${ada(r.share)}</b> each${r.cutoff ? `, with the cut-off at ${ada(r.cutoff)} of voting power` : `, leaving ${c.cap - r.paid.length} slots unfilled`}. ${r.ccPaid} of ${D.committeeSeats} committee seats are eligible for ${ada(r.ccShare)} each${r.nC !== r.acts.length ? ` (the committee was only allowed to vote on ${r.nC} of the ${r.acts.length} proposals)` : ''}. At the assumed claim rate about <b>${Math.round(r.claimedN)}</b> DReps and <b>${Math.round(r.ccClaimedN)}</b> committee members go on to claim${r.claimOpen ? ` (claims for this window stay open until the end of epoch ${r.w.e + CLAIM_EPOCHS})` : ''}; ${ada(r.unclaimed)} is left unclaimed. In total ${ada(r.reserve)} ${m2 ? 'is unpaid' : 'returns to the treasury'}.`;
   $('winActions').innerHTML = r.n ? `<table><tr><th>Action</th><th>Type</th><th class="n">DRep votes</th></tr>` + r.acts.map(a => {
     const vs = a.votes.filter(v => v[2] <= r.w.e), t = k => vs.filter(v => v[1] === k).length;
     return `<tr><td><a href="https://adastat.net/governances/${esc(a.id)}" target="_blank" rel="noopener">${esc(a.title || shortId(a.id))}</a>${a.withdrawal ? `<br><span class="muted">${ada(a.withdrawal)} withdrawal</span>` : ''}<br><span class="muted">submitted ${a.proposed} · ${esc(a.outcome)}${a.end ? ' ' + a.end : ''}</span></td><td><span class="pill">${TYPE[a.type] || esc(a.type)}</span></td><td class="n">${vs.length}<br><span class="muted">${t('Y')}Y ${t('N')}N ${t('A')}A</span></td></tr>`; }).join('') + '</table>'
@@ -492,7 +496,7 @@ function render() {
   $('winDreps').innerHTML = r.paid.length ? `<table><tr><th class="n">#</th><th>DRep</th><th class="n">Voting power</th><th class="n">Can claim</th></tr>` + r.paid.map((i, k) => `<tr><td class="n">${k+1}</td><td>${esc(drepName(i))}</td><td class="n">${ada(r.pow[i])}</td><td class="n">${ada(r.amtOf(i))}</td></tr>`).join('') + '</table>' : '<p style="padding:14px;margin:0">Nobody is eligible in this window.</p>';
   const ccRows = [...new Set([...r.ccActive, ...r.ccCnt.keys()])];
   $('winCC').innerHTML = ccRows.length ? `<table><tr><th>Member</th><th class="n">Voted on</th><th class="n">Can claim</th></tr>` + ccRows.map(i => { const k = r.ccCnt.get(i) || 0, paidNow = r.ccIds.includes(i);
-    return `<tr><td>${esc(ccName(i))}</td><td class="n">${r.n ? k + ' of ' + r.n : 'nothing to vote on'}</td><td class="n">${paidNow ? ada(r.ccAmtOf(i)) : '<span class="muted">' + 'not eligible' + '</span>'}</td></tr>`; }).join('') + '</table>' : '<p style="padding:14px;margin:0">No committee votes recorded around this window.</p>';
+    return `<tr><td>${esc(ccName(i))}</td><td class="n">${r.nC ? k + ' of ' + r.nC : 'nothing it could vote on'}</td><td class="n">${paidNow ? ada(r.ccAmtOf(i)) : '<span class="muted">' + 'not eligible' + '</span>'}</td></tr>`; }).join('') + '</table>' : '<p style="padding:14px;margin:0">No committee votes recorded around this window.</p>';
   $('ccEarners').innerHTML = `<table><tr><th>Member</th><th>Seat</th><th class="n">Windows eligible</th><th class="n">Expected total</th></tr>` + [...ccEarn.entries()].sort((a, b) => b[1].a - a[1].a).map(([i, e]) => `<tr><td>${esc(ccName(i))}</td><td><span class="pill">${D.cc[i].seated ? 'current' : 'former'}</span></td><td class="n">${e.w} of ${e.on} served</td><td class="n">${ada(e.a)}</td></tr>`).join('') + '</table>';
   const top = [...earn.entries()].sort((a, b) => b[1].a - a[1].a).slice(0, 40), lastPow = D.power[D.lastEpoch];
   $('earners').innerHTML = `<table><tr><th>DRep</th><th class="n">Windows eligible</th><th class="n">Expected total</th><th class="n">Of which, empty windows</th><th class="n">Voting power now</th></tr>` + top.map(([i, e]) => `<tr><td>${esc(drepName(i))}</td><td class="n">${e.w} of ${res.length}</td><td class="n">${ada(e.a)}</td><td class="n">${ada(e.free)}</td><td class="n">${lastPow[i] ? ada(lastPow[i]) : '–'}</td></tr>`).join('') + '</table>';
@@ -552,6 +556,7 @@ function render() {
     <li>A proposal is <b>decided in a window</b> when it is ratified there or reaches the end of its ${P.govActionLifetime}-epoch voting period there. Votes cast at any point while it was open count, so a proposal belongs to exactly one window.</li>
     <li>Qualifying DReps split <b>${Math.round(c.split * 100)}%</b> of the window's pot. Each gets one ${c.cap}th of it, whatever their size.</li>
     <li><b>Committee members</b> qualify by voting on every proposal decided in the window. Each gets one ${D.committeeSeats}th of the other <b>${Math.round((1 - c.split) * 100)}%</b>.</li>
+    <li>Only proposals a role is allowed to vote on count for that role. The committee cannot vote on changes to its own membership or on no-confidence motions, so those never count against a committee member.</li>
     <li>How someone votes never matters. Yes, No and Abstain count the same.</li>
     <li><b>Nothing is paid automatically.</b> Once eligible, a DRep or committee member must claim their share through a claim portal, proving control of their governance key, within ${CLAIM_EPOCHS} epochs (about ${CLAIM_EPOCHS * 5} days) of the window closing. An unclaimed share is treated like one nobody qualified for.</li>
     <li><b>Running costs are covered, nothing more.</b> The organisation running the programme is reimbursed up to ${ada(c.ops)} a year for what it costs to operate, not counting staff time. ${m2 ? 'That amount is listed separately in the yearly treasury request.' : 'It is taken from the staking rewards before the reward pot is filled.'} It is not a fee or an income, and any part not spent is treated like unpaid shares.</li>
