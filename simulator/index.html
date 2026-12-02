@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Governance Rewards · Mainnet Simulator</title>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,.10);
+  --s1:#2a78d6; --s2:#eb6834; --s1soft:#cde2fb;
+  --good:#006300; --crit:#d03b3b; --warn:#fab219; --warnbg:#fff6dd; --critbg:#fdeceb;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --page:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,.10);
+  --s1:#3987e5; --s2:#d95926; --s1soft:#0d366b;
+  --good:#0ca30c; --crit:#e66767; --warnbg:#2b2410; --critbg:#2b1514;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:28px 16px 80px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:20px;margin:0 0 4px}
+h3{font-size:15px;margin:0 0 8px}
+p{margin:0 0 10px;color:var(--ink2)}
+a{color:var(--s1)}
+.lede{max-width:760px;font-size:16px}
+.tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);border:1px solid var(--border);border-radius:99px;padding:2px 10px;margin-bottom:12px}
+section{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:22px;margin-top:20px}
+.step{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+.tile{border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--page)}
+.tile .l{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.tile .v{font-size:22px;font-weight:650;margin-top:2px;white-space:nowrap}
+.tile .s{font-size:12px;color:var(--ink2)}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 22px;margin:14px 0 4px;padding:14px;border:1px solid var(--border);border-radius:10px}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;font-weight:600;gap:8px}
+.ctl label span{font-weight:500;color:var(--ink2);font-variant-numeric:tabular-nums}
+.ctl input[type=range]{width:100%;accent-color:var(--s1);margin:6px 0 0}
+.ctl select,.ctl input[type=number]{width:100%;margin-top:6px;padding:6px 8px;border:1px solid var(--axis);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
+.ctl small{display:block;color:var(--muted);font-size:12px;margin-top:4px;line-height:1.35}
+.note{border-radius:8px;padding:10px 14px;font-size:13.5px;margin:12px 0;border:1px solid var(--border);color:var(--ink)}
+.note.warn{background:var(--warnbg)} .note.crit{background:var(--critbg)}
+.note b{font-weight:650}
+.chart{position:relative;margin-top:10px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font:11px system-ui,sans-serif;fill:var(--muted)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12px;line-height:1.45;padding:7px 10px;border-radius:6px;opacity:0;transition:opacity .08s;z-index:10;max-width:260px}
+#tip b{font-weight:650}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media(max-width:820px){.cols{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--axis);position:sticky;top:0;background:var(--surface)}
+td{padding:6px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{max-height:340px;overflow:auto;border:1px solid var(--border);border-radius:8px}
+.pill{display:inline-block;font-size:11px;font-weight:600;border:1px solid var(--border);border-radius:99px;padding:0 7px;color:var(--ink2);white-space:nowrap}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.muted{color:var(--muted)}
+.econ{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;margin-top:12px}
+.cols>div,.econ>div,.tile,.ctl{min-width:0}
+.econ>div{border:1px solid var(--border);border-radius:10px;padding:14px 16px;background:var(--page)}
+.econ p{font-size:13.5px;margin:0 0 6px}
+.winbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0 8px}
+button{font:inherit;font-size:13px;padding:5px 12px;border-radius:6px;border:1px solid var(--axis);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{background:var(--page)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;margin-top:12px}
+.how>div{border:1px solid var(--border);border-radius:10px;padding:14px;background:var(--page)}
+.how b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:99px;background:var(--s1);color:#fff;font-size:13px;margin-bottom:8px}
+.how p{font-size:13.5px;margin:0}
+.rules{margin:6px 0 14px;padding-left:20px;color:var(--ink2)} .rules li{margin:4px 0} .rules b{color:var(--ink)}
+details{margin:10px 0} summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--s1)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:13.5px;margin:12px 0 0} dt{font-weight:650} dd{margin:0;color:var(--ink2)}
+@media(max-width:600px){dl{grid-template-columns:1fr} dd{margin-bottom:6px}}
+.mcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px}
+.mcard{text-align:left;padding:14px 16px;border-radius:10px;border:2px solid var(--border);background:var(--page);display:flex;flex-direction:column;gap:4px}
+.mcard span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.mcard b{font-size:15.5px} .mcard em{font-style:normal;font-size:13.5px;color:var(--ink2)}
+.mcard.on{border-color:var(--s1);background:var(--surface)} .mcard.on span{color:var(--s1)}
+footer{color:var(--muted);font-size:12.5px;margin-top:22px}
+</style>
+</head>
+<body>
+<div id="tip"></div>
+<main>
+  <span class="tag">Interactive explainer · real Cardano data</span>
+  <h1>Paying Cardano's representatives to show up and vote</h1>
+  <p class="lede">Cardano is run by on-chain votes. Ada holders hand their voting power to representatives, but most representatives do not vote on every proposal. This page explains one idea for changing that with a small, regular reward, and tests it against what actually happened on the network.</p>
+  <p class="muted" id="asof"></p>
+
+  <section>
+    <div class="step">Start here</div>
+    <h2>The idea in one minute</h2>
+    <div class="how">
+      <div><b>1</b><h3>Set money aside</h3><p>A pot of ada from Cardano's treasury pays for the rewards. There are two ways to fund it, compared below.</p></div>
+      <div><b>2</b><h3>Count votes every 15 days</h3><p>Time is cut into windows of three epochs, about 15 days. When a window ends, the chain's own record shows who voted on what.</p></div>
+      <div><b>3</b><h3>Check who showed up</h3><p>A representative qualifies by voting on every proposal that was decided in the window: each one that was ratified or ran out its full voting period. Yes, No and Abstain all count.</p></div>
+      <div><b>4</b><h3>Claim an equal share</h3><p>Everyone who qualifies can claim the same amount, whether large or small. Nothing is sent automatically. Money nobody earned or claimed goes back to the treasury.</p></div>
+    </div>
+    <h3 style="margin-top:18px">The exact rules being tested</h3>
+    <ul id="rules" class="rules"></ul>
+    <details>
+      <summary>New to Cardano governance? The terms used on this page</summary>
+      <dl>
+        <dt>ada (₳)</dt><dd>Cardano's currency.</dd>
+        <dt>Epoch</dt><dd>Cardano's unit of time: five days. A window here is three epochs.</dd>
+        <dt>Governance action</dt><dd>A proposal put to an on-chain vote, such as spending treasury money or changing a network setting. Called a "proposal" or "action" on this page.</dd>
+        <dt>DRep</dt><dd>Delegated representative. Anyone can register as one. Ada holders choose a DRep to vote on their behalf.</dd>
+        <dt>Voting power</dt><dd>The total ada delegated to a DRep. It decides how much their vote weighs.</dd>
+        <dt>Constitutional Committee</dt><dd>A small elected group (currently 7 seats) that checks each proposal against Cardano's constitution.</dd>
+        <dt>Treasury</dt><dd>Cardano's shared fund, spent only by governance vote.</dd>
+        <dt>Reserve</dt><dd>Ada not yet in circulation. A small part is released every epoch as staking rewards.</dd>
+        <dt>Staking and stake pools</dt><dd>Ada delegated to a stake pool helps run the network and earns rewards, a little like interest.</dd>
+      </dl>
+    </details>
+  </section>
+
+  <section>
+    <div class="step">Choose a version</div>
+    <h2>Two ways to fund it</h2>
+    <p>Pick one. Every number further down the page follows your choice.</p>
+    <input type="hidden" id="model" value="1">
+    <div class="mcards">
+      <button class="mcard" data-m="1"><span>Model 1</span><b>Stake a large sum, spend only the rewards</b><em>The treasury hands over a principal once. It is staked and never spent. The staking rewards it earns become the reward pot, indefinitely.</em></button>
+      <button class="mcard" data-m="2"><span>Model 2</span><b>Ask the treasury for a fixed amount each year</b><em>Nothing is staked. The programme requests a yearly budget, and representatives vote on each renewal like any other spending proposal.</em></button>
+    </div>
+    <h3 style="margin-top:18px">At a glance</h3>
+    <div class="tiles" id="glance"></div>
+  </section>
+
+  <!-- 1 FUNDING -->
+  <section>
+    <div class="step">Step 1 · The money</div>
+    <h2 id="fundTitle"></h2>
+    <p class="m1">Staked ada earns rewards, a little like interest. The figures below use Cardano's actual reward formula and the network's real numbers for every epoch, so this is what the stake would have earned, not an estimate from a round percentage.</p>
+    <p class="m2">The programme asks for a fixed yearly amount and pays it out in equal parts, one per 15-day window.</p>
+    <details class="m1"><summary>How the reward is calculated</summary><p style="margin-top:8px">Each epoch the network's rewards pot is <span class="mono">(ρ × reserves × η + fees) × (1 − τ)</span>. A pool's slice depends on its stake relative to total supply, on how much of that stake is the operator's own pledge (setting a0 = <span id="oA0"></span>), and on the saturation point <span class="mono">1/k</span>, above which extra stake earns nothing.</p></details>
+    <div class="controls">
+      <div class="ctl m2"><label>Yearly amount requested (₳)</label><input type="number" id="withdraw" min="0" step="100000" value="2000000"><small>Paid out in equal parts across the year's windows.</small></div>
+      <div class="ctl m2"><label>When the current year ends</label><select id="renew"><option value="1">Programme is renewed: leftover money reduces the next request</option><option value="0">Programme ends: leftover money returns to the treasury</option></select><small>Between earlier years the programme is treated as renewed.</small></div>
+      <div class="ctl m1"><label>Amount staked <span id="oPrincipal"></span></label><input type="range" id="principal" min="5" max="160" step="1" value="75"><small id="satNote"></small></div>
+      <div class="ctl m1"><label>Who runs the stake pool</label><select id="pledged"><option value="1">The programme runs its own pool (earns more)</option><option value="0">An existing pool operator (earns less)</option></select><small>A pool earns up to 30% more when the staked ada is the operator's own.</small></div>
+      <div class="ctl m1"><label>Running cost or operator fee <span id="oMargin"></span></label><input type="range" id="margin" min="0" max="5" step="0.5" value="1"><small>Taken from the rewards, on top of a fixed <span id="oMinCost"></span> ₳ per epoch.</small></div>
+      <div class="ctl"><label>Price of one ada (USD)</label><input type="number" id="price" min="0.01" step="0.01" value="0.15"><small>Used only to show dollar values. About $0.147 on 2 Dec 2026.</small></div>
+    </div>
+    <div class="tiles" id="fundTiles"></div>
+    <div class="chart m1" id="yieldChart"></div>
+    <div class="legend m1"><span><i style="background:var(--s1)"></i>Rewards this stake would have earned in each epoch (horizontal axis: epoch number)</span></div>
+    <div class="note warn" id="fundNote"></div>
+  </section>
+
+  <!-- 2 BACKTEST -->
+  <section>
+    <div class="step">Step 2 · Replay on real history</div>
+    <h2>If this had been running, who would have been paid?</h2>
+    <p>This replays the rules over every 15-day window since on-chain governance began, using the real proposals and the real votes. Nobody was being paid at the time, so it shows how representatives behave with no reward.</p>
+    <div class="controls">
+      <div class="ctl" style="grid-column:1/-1"><label>Claim rate: how many eligible people actually claim <span id="oClaim"></span></label>
+        <div style="display:flex;gap:12px;align-items:center"><input type="range" id="claim" min="0" max="100" step="1" value="90" style="flex:1;margin:0"><input type="number" id="claimNum" min="0" max="100" step="1" value="90" style="width:84px;margin:0" aria-label="Claim rate in percent"><span>%</span></div>
+        <small>Rewards are never sent automatically, so this decides how much is really paid. Drag the slider or type a number. There is no real claim data yet, so the starting value of 90% is only a placeholder.</small></div>
+    </div>
+    <div class="tiles" id="btTiles"></div>
+    <details open><summary>Adjust the rules</summary>
+    <div class="controls">
+      <div class="ctl"><label>If a window has no proposals</label><select id="empty"><option value="vacuous">Pay the largest DReps anyway</option><option value="skip">Pay nobody</option></select><small>With nothing to vote on, everyone has technically "voted on everything".</small></div>
+      <div class="ctl"><label>Most DReps paid per window <span id="oCap"></span></label><input type="range" id="cap" min="25" max="500" step="25" value="200"><small>If more qualify, the ones with the most voting power come first.</small></div>
+      <div class="ctl"><label>Minimum voting power (₳)</label><input type="number" id="floor" min="0" step="10000" value="100000"><small>DReps below this are not eligible, however they vote.</small></div>
+      <div class="ctl"><label>Share of the pot for DReps <span id="oSplit"></span></label><input type="range" id="split" min="50" max="100" step="1" value="94"><small>The rest is split between the committee seats.</small></div>
+    </div></details>
+    <h3 style="margin-top:20px">Year by year</h3>
+    <div class="scroll" id="years"></div><p id="yearsNote" style="margin-top:8px"></p>
+    <h3 style="margin-top:20px">Window by window</h3>
+    <p>Each bar is one 15-day window, labelled by its first epoch. A proposal appears in the window where it was ratified or its voting period ran out. The height is how many DReps would have been eligible to claim. Click a bar to see that window's proposals and DReps.</p>
+    <div class="chart" id="btChart"></div>
+    <div class="legend">
+      <span><i style="background:var(--s1)"></i>DReps eligible in a window that had proposals</span>
+      <span><i style="background:var(--s2)"></i>DReps eligible in a window with nothing to vote on</span>
+      <span><i style="background:transparent;border-top:2px dashed var(--muted);border-radius:0;height:0;vertical-align:middle"></i>Most that can be paid</span>
+    </div>
+    <h3 style="margin-top:20px">Committee seats eligible, window by window</h3>
+    <p>The same windows for the Constitutional Committee. A member is eligible by voting on every proposal decided in the window. The committee has <span id="oSeats"></span> seats and no minimum voting power applies.</p>
+    <div class="chart" id="ccChart"></div>
+    <div class="legend">
+      <span><i style="background:var(--s1)"></i>Members eligible in a window that had proposals</span>
+      <span><i style="background:var(--s2)"></i>Members eligible in a window with nothing to vote on</span>
+    </div>
+    <div class="winbtns"><button id="prevW">← Earlier</button><button id="nextW">Later →</button><h3 id="winTitle" style="margin:0 0 0 6px"></h3></div>
+    <p id="winSummary"></p>
+    <div class="cols">
+      <div><h3>Proposals in this window</h3><div class="scroll" id="winActions"></div></div>
+      <div><h3>DReps eligible</h3><div class="scroll" id="winDreps"></div></div>
+    </div>
+    <h3 style="margin-top:18px">Committee members in this window</h3>
+    <div class="scroll" id="winCC"></div>
+    <h3 style="margin-top:22px">Who would have earned the most over the whole period</h3>
+    <div class="scroll" id="earners"></div>
+    <h3 style="margin-top:22px">Committee members over the whole period</h3>
+    <div class="scroll" id="ccEarners"></div>
+    <p class="muted" style="font-size:12.5px;margin-top:8px">Names come from the signed explanations members publish with their votes. A member is counted as serving from their first recorded vote to their last, or to today if they hold a seat now. Membership changed over the period, which is why more than seven names appear.</p>
+  </section>
+
+  <!-- 3 RESPONSE -->
+  <section>
+    <div class="step">Step 3 · How people might react</div>
+    <h2>What happens once there is money on the table?</h2>
+    <p>Step 2 shows who voted when there was no reward. A reward changes behaviour. Two reactions are likely, and the sliders set how common each becomes. The starting point is today's real spread of voting power among DReps. This part is a what-if, not a forecast. It concerns DReps only: committee seats are fixed in number and filled by election, so nobody can add seats or split one.</p>
+    <div class="controls">
+      <div class="ctl"><label>DReps who start voting on everything to qualify <span id="oAdopt"></span></label><input type="range" id="adopt" min="0" max="100" step="5" value="40"><small>The cheapest way is software that votes automatically. Abstain counts.</small></div>
+      <div class="ctl"><label>Large DReps who split into several smaller ones <span id="oSybil"></span></label><input type="range" id="sybil" min="0" max="100" step="5" value="20"><small>Every DRep ID is paid the same, so one big DRep earns one share while ten medium ones earn ten.</small></div>
+    </div>
+    <div class="tiles" id="respTiles"></div>
+    <div class="cols">
+      <div><h3>Who ends up holding the paid places</h3><div class="scroll" id="respTable"></div><p class="muted" style="font-size:12.5px;margin-top:8px">Names show whose real voting power the model is using. It illustrates the incentive and is not a prediction about any individual DRep.</p></div>
+      <div id="respText"></div>
+    </div>
+  </section>
+
+  <!-- 4 ECONOMICS -->
+  <section>
+    <div class="step">Step 4 · The bottom line</div>
+    <h2>What it costs and what it buys</h2>
+    <p>These summaries follow the version and settings you chose above.</p>
+    <div class="econ" id="econ"></div>
+  </section>
+
+  <footer id="foot"></footer>
+</main>
+
+<script src="data/mainnet.js"></script>
+<script>
+"use strict";
+const D = window.MAINNET, P = D.params, $ = id => document.getElementById(id);
+const CLAIM_EPOCHS = 4, EPY = 73, WIN = 3, WPY = EPY / WIN;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const int = n => Math.round(n).toLocaleString('en-US');
+const ada = n => { const a = Math.abs(n); return (a >= 1e9 ? (n/1e9).toFixed(2)+'B' : a >= 1e6 ? (n/1e6).toFixed(2)+'M' : a >= 1e4 ? (n/1e3).toFixed(1)+'K' : int(n)) + ' ₳'; };
+const usd = n => '$' + (Math.abs(n) >= 1e6 ? (n/1e6).toFixed(2)+'M' : Math.abs(n) >= 1e4 ? (n/1e3).toFixed(1)+'K' : int(n));
+const pct = (n, d=1) => (n*100).toFixed(d) + '%';
+const shortId = id => id.slice(0, 9) + '…' + id.slice(-5);
+const drepName = i => D.dreps[i].name || shortId(D.dreps[i].id);
+const EP = new Map(D.epochs.map(e => [e.e, e]));
+const TYPE = {TreasuryWithdrawals:'Treasury', InfoAction:'Info', ParameterChange:'Parameter', HardForkInitiation:'Hard fork', NewConstitution:'Constitution', NewCommittee:'Committee', NoConfidence:'No confidence'};
+
+// ── ledger reward formula ────────────────────────────────────────────────────
+function epochYield(ep, S, pledged, margin) {
+  const eta = Math.min(1, ep.blocks / 21600);
+  const R = (P.rho * ep.reserves * eta + ep.fees) * (1 - P.tau);
+  const z0 = 1 / P.k, sp = Math.min(S / ep.supply, z0), s = pledged ? sp : 0;
+  const gross = R / (1 + P.a0) * (sp + s * P.a0 * (sp - s * (z0 - sp) / z0) / z0);
+  const afterFixed = Math.max(0, gross - P.minPoolCost);
+  return { gross, net: afterFixed * (1 - margin), pot: R, sat: ep.supply * z0,
+           blocks: ep.blocks * S / ep.active };
+}
+const hist = D.epochs.filter(e => e.e <= D.lastEpoch && e.blocks > 0);
+const latest = hist[hist.length - 1];
+
+// committee: first and last epoch each member voted in (current seat holders stay open-ended)
+const CCSPAN = D.cc.map(() => null);
+for (const a of D.actions) for (const [i,, e] of a.cc) { const s = CCSPAN[i] || (CCSPAN[i] = [e, e]); s[0] = Math.min(s[0], e); s[1] = Math.max(s[1], e); }
+D.cc.forEach((m, i) => { if (m.seated && CCSPAN[i]) CCSPAN[i][1] = Infinity; });
+const ccName = i => D.cc[i].name || shortId(D.cc[i].id);
+
+// ── windows ──────────────────────────────────────────────────────────────────
+let windows = [];
+function buildWindows() {
+  windows = [];
+  for (let end = D.lastEpoch; end - WIN + 1 >= D.epochs[0].e; end -= WIN) {
+    if (!D.power[end] || !EP.get(end - WIN + 1)) break;
+    windows.unshift({ s: end - WIN + 1, e: end });
+  }
+}
+buildWindows();
+let sel = windows.length - 1;
+
+function cfg() {
+  return { renew: $('renew').value === '1', model: $('model').value, withdraw: Math.max(0, +$('withdraw').value || 0), S: +$('principal').value * 1e6, pledged: $('pledged').value === '1', margin: +$('margin').value / 100,
+           price: +$('price').value || 0, rule: 'closes', empty: $('empty').value,
+           cap: +$('cap').value, floor: Math.max(0, +$('floor').value || 0), claim: +$('claim').value / 100, split: +$('split').value / 100, adopt: +$('adopt').value / 100, sybil: +$('sybil').value / 100 };
+}
+function actionsOf(w, rule) {
+  return D.actions.filter(a => rule === 'closes'
+    ? a.end != null && a.outcome !== 'dropped' && a.end - 1 >= w.s && a.end - 1 <= w.e
+    : a.proposed >= w.s && a.proposed <= w.e);
+}
+function evalWindow(w, c) {
+  const acts = actionsOf(w, c.rule), pow = D.power[w.e];
+  let pool = 0;
+  for (let e = w.s; e <= w.e; e++) { const ep = EP.get(e); if (ep) pool += c.model === '2' ? c.withdraw / EPY : epochYield(ep, c.S, c.pledged, c.margin).net; }
+  const cnt = new Map(), ccCnt = new Map();
+  for (const a of acts) {
+    for (const [i,, ve] of a.votes) if (ve <= w.e) cnt.set(i, (cnt.get(i) || 0) + 1);
+    for (const [i,, ve] of a.cc) if (ve <= w.e) ccCnt.set(i, (ccCnt.get(i) || 0) + 1);
+  }
+  const reg = Object.keys(pow).filter(k => !k.startsWith('drep_')).map(Number);
+  const n = acts.length, pays = n > 0 || c.empty === 'vacuous';
+  const votedAll = pays ? reg.filter(i => (cnt.get(i) || 0) === n) : [];
+  const full = votedAll.filter(i => pow[i] >= c.floor).sort((a, b) => pow[b] - pow[a]);
+  const below = votedAll.length - full.length;
+  const missedOne = n > 1 ? reg.filter(i => (cnt.get(i) || 0) === n - 1).length : 0;
+  const paid = full.slice(0, c.cap);
+  const share = pool * c.split / c.cap, ccShare = pool * (1 - c.split) / D.committeeSeats;
+  const ccActive = D.cc.map((_, i) => i).filter(i => ccCnt.has(i) || (CCSPAN[i] && CCSPAN[i][0] <= w.e && CCSPAN[i][1] >= w.s));
+  const ccIds = !pays ? [] : n === 0 ? ccActive.slice(0, D.committeeSeats) : [...ccCnt.entries()].filter(e => e[1] === n).map(e => e[0]).slice(0, D.committeeSeats);
+  const ccPaid = !pays ? 0 : n === 0 ? D.committeeSeats : ccIds.length;
+  // nothing is paid automatically: each eligible account must claim through the portal before the deadline
+  // the claim rate is applied as an average, so no named account is shown as having claimed or not
+  const claimedN = paid.length * c.claim, ccClaimedN = ccPaid * c.claim;
+  const out = claimedN * share + ccClaimedN * ccShare;
+  const unclaimed = paid.length * share + ccPaid * ccShare - out, claimOpen = w.e + CLAIM_EPOCHS > D.lastEpoch;
+  return { w, acts, pool, n, reg: reg.length, full, paid, missedOne, below, share, ccShare, ccPaid, ccIds, ccActive, ccCnt, claimedN, ccClaimedN, unclaimed, claimOpen, out, amtOf: () => share, ccAmtOf: () => ccShare, ccOut: ccClaimedN * ccShare, reserve: pool - out,
+           cutoff: paid.length === c.cap ? pow[paid[paid.length - 1]] : 0, pow, cnt };
+}
+
+// ── charts ───────────────────────────────────────────────────────────────────
+const tip = $('tip');
+function showTip(ev, html) { tip.innerHTML = html; tip.style.opacity = 1;
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + 'px'; tip.style.top = (ev.clientY + 14) + 'px'; }
+const hideTip = () => tip.style.opacity = 0;
+function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v || 1))); for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * p) return m * p; return 10 * p; }
+
+function lineChart(el, pts, fmt) {
+  const W = 1040, H = 220, L = 54, R = 12, T = 10, B = 26, max = niceMax(Math.max(...pts.map(p => p.y)) * 1.05);
+  const x = i => L + (W - L - R) * i / (pts.length - 1), y = v => T + (H - T - B) * (1 - v / max);
+  let g = '';
+  for (let k = 0; k <= 5; k++) { const v = max * k / 5; g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v >= 1000 ? (v/1000)+'K' : v}</text>`; }
+  const step = Math.ceil(pts.length / 9);
+  pts.forEach((p, i) => { if (i % step === 0) g += `<text x="${x(i)}" y="${H-6}" text-anchor="middle">${p.label}</text>`; });
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.y).toFixed(1)).join('');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Net yield per epoch">${g}<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--axis)"/><path d="${d}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/><line id="xh" y1="${T}" y2="${H-B}" stroke="var(--axis)" visibility="hidden"/><circle id="dot" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/></svg>`;
+  const svg = el.firstChild, xh = svg.querySelector('#xh'), dot = svg.querySelector('#dot');
+  svg.onmousemove = ev => { const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(pts.length - 1, Math.round((px - L) / (W - L - R) * (pts.length - 1))));
+    xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible');
+    dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(pts[i].y)); dot.setAttribute('visibility', 'visible'); showTip(ev, fmt(pts[i])); };
+  svg.onmouseleave = () => { hideTip(); xh.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); };
+}
+
+function barChart(el, res, c, o) {
+  o = o || { val: r => r.paid.length, cap: c.cap, H: 240, aria: 'DReps paid per window' };
+  const W = 1040, H = o.H, L = 44, R = 12, T = 14, B = 26, max = niceMax(o.cap * 1.08);
+  const bw = (W - L - R) / res.length, y = v => T + (H - T - B) * (1 - v / max);
+  let g = '';
+  const nt = Number.isInteger(max / 4) ? 4 : 5;
+  for (let k = 0; k <= nt; k++) { const v = max * k / nt; g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`; }
+  const step = Math.ceil(res.length / 10);
+  res.forEach((r, i) => {
+    const x0 = L + bw * i, h = y(0) - y(o.val(r)), w = Math.max(2, bw - 2);
+    if (i % step === 0) g += `<text x="${x0 + bw/2}" y="${H-6}" text-anchor="middle">${r.w.s}</text>`;
+    if (i === sel) g += `<rect x="${x0}" y="${T}" width="${bw}" height="${H-T-B}" fill="var(--s1soft)" opacity=".55"/>`;
+    if (h > 0) { const rr = Math.min(3, w / 2, h);
+      g += `<path d="M${x0+1} ${y(0)}v${-(h-rr)}q0 ${-rr} ${rr} ${-rr}h${w-2*rr}q${rr} 0 ${rr} ${rr}v${h-rr}z" fill="var(${r.n ? '--s1' : '--s2'})"/>`; }
+    g += `<rect data-i="${i}" x="${x0}" y="${T}" width="${bw}" height="${H-T-B}" fill="transparent" style="cursor:pointer"/>`;
+  });
+  g += `<line x1="${L}" x2="${W-R}" y1="${y(o.cap)}" y2="${y(o.cap)}" stroke="var(--muted)" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${W-R}" y="${y(o.cap)-5}" text-anchor="end">most ${o.cap}</text>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.aria}">${g}<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--axis)"/></svg>`;
+  el.querySelectorAll('rect[data-i]').forEach(rc => { const r = res[+rc.dataset.i];
+    rc.onmousemove = ev => showTip(ev, `<b>Epochs ${r.w.s}–${r.w.e}</b><br>${r.n} action${r.n === 1 ? '' : 's'} · ${r.full.length} voted on all<br>${r.paid.length} DReps and ${r.ccPaid} committee eligible<br>about ${Math.round(r.claimedN)} DReps and ${Math.round(r.ccClaimedN)} committee claim<br>Pool ${ada(r.pool)} · ${ada(r.reserve)} ${c.model === '2' ? 'unpaid' : 'back to treasury'}`);
+    rc.onmouseleave = hideTip; rc.onclick = () => { sel = +rc.dataset.i; render(); }; });
+}
+
+const tiles = (el, arr) => el.innerHTML = arr.map(t => `<div class="tile"><div class="l">${t[0]}</div><div class="v">${t[1]}</div><div class="s">${t[2] || ''}</div></div>`).join('');
+
+// ── strategic response ───────────────────────────────────────────────────────
+function response(c, res, annual) {
+  const end = D.lastEpoch, pow = D.power[end];
+  const recent = D.actions.filter(a => a.end != null && a.outcome !== 'dropped' && a.end - 1 > end - 30 && a.end - 1 <= end);
+  const cnt = new Map(); for (const a of recent) for (const [i] of a.votes) cnt.set(i, (cnt.get(i) || 0) + 1);
+  const reg = Object.keys(pow).filter(k => !k.startsWith('drep_')).map(Number);
+  const rate = i => recent.length ? (cnt.get(i) || 0) / recent.length : 0;
+  const fl = Math.max(1, c.floor);
+  const diligent = reg.filter(i => rate(i) === 1);
+  const rest = reg.filter(i => rate(i) < 1 && pow[i] >= fl).sort((a, b) => pow[b] - pow[a]);
+  const joiners = rest.slice(0, Math.round(rest.length * c.adopt));
+  const q = diligent.filter(i => pow[i] >= fl).concat(joiners).sort((a, b) => pow[b] - pow[a]);
+  const splitters = new Set(q.slice(0, Math.round(Math.min(q.length, c.cap) * c.sybil)));
+  const slots = Pc => q.reduce((s, i) => s + (splitters.has(i) ? Math.floor(pow[i] / Pc) : pow[i] >= Pc ? 1 : 0), 0);
+  let cutoff = fl; const binding = q.length > 0 && slots(fl) >= c.cap;
+  if (binding) { let lo = fl, hi = pow[q[0]] + 1; while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); slots(m) >= c.cap ? lo = m : hi = m; } cutoff = lo; }
+  let holders = q.map(i => ({ i, n: splitters.has(i) ? Math.floor(pow[i] / cutoff) : pow[i] >= cutoff ? 1 : 0, joiner: rate(i) < 1 })).filter(h => h.n > 0).sort((a, b) => b.n - a.n || pow[b.i] - pow[a.i]);
+  let left = c.cap; holders.forEach(h => { h.n = Math.min(h.n, left); left -= h.n; }); holders = holders.filter(h => h.n > 0);
+  const filled = c.cap - left, perSlot = annual * c.split / c.cap;
+  // abstain effect on the latest closed treasury withdrawal
+  const tw = [...D.actions].reverse().find(a => a.type === 'TreasuryWithdrawals' && a.end != null && a.votes.length > 20 && D.power[a.end - 1]);
+  let abst = null;
+  if (tw) { const p = D.power[tw.end - 1]; let Y = 0, N = 0, A = 0, T = 0; const v = new Map(tw.votes.map(x => [x[0], x[1]]));
+    for (const k in p) { if (k === 'drep_always_abstain') continue; const amt = p[k]; if (k === 'drep_always_no_confidence') { T += amt; N += amt; continue; } T += amt; const vv = v.get(+k); if (vv === 'Y') Y += amt; else if (vv === 'N') N += amt; else if (vv === 'A') A += amt; }
+    const V = T - Y - N - A; abst = { tw, now: Y / (T - A), then: Y / (T - A - c.adopt * V), V, T }; }
+  return { diligent, joiners, q, cutoff, binding, holders, filled, perSlot, pow, recent, reg, abst };
+}
+
+// ── render ───────────────────────────────────────────────────────────────────
+function render() {
+  const c = cfg();
+  $('oPrincipal').textContent = (c.S / 1e6) + 'M ₳'; $('oMargin').textContent = (c.margin * 100).toFixed(1) + '%';
+  $('oCap').textContent = c.cap; $('oClaim').textContent = Math.round(c.claim * 100) + '%'; $('oSplit').textContent = Math.round(c.split * 100) + '%';
+  $('oAdopt').textContent = Math.round(c.adopt * 100) + '%'; $('oSybil').textContent = Math.round(c.sybil * 100) + '%';
+  $('oA0').textContent = P.a0; $('oMinCost').textContent = P.minPoolCost;
+
+  const res = windows.map(w => evalWindow(w, c));
+
+  // funding
+  const yl = epochYield(latest, c.S, c.pledged, c.margin), year = hist.slice(-EPY);
+  const m2 = c.model === '2';
+  document.querySelectorAll('.m1').forEach(el => el.style.display = m2 ? 'none' : '');
+  document.querySelectorAll('.m2').forEach(el => el.style.display = m2 ? '' : 'none');
+  $('fundTitle').textContent = m2 ? 'How much would be taken from the treasury?' : 'How much would the staked ada earn?';
+  document.querySelectorAll('.mcard').forEach(b => b.classList.toggle('on', b.dataset.m === c.model));
+  const stakeNet = year.reduce((s, e) => s + epochYield(e, c.S, c.pledged, c.margin).net, 0) * EPY / year.length;
+  const stakeGross = year.reduce((s, e) => s + epochYield(e, c.S, c.pledged, c.margin).gross, 0) * EPY / year.length;
+  const annual = m2 ? c.withdraw : stakeNet, annualGross = m2 ? c.withdraw : stakeGross;
+  const tIncome = year.reduce((s, e) => s + (P.rho * e.reserves * Math.min(1, e.blocks / 21600) + e.fees) * P.tau, 0) * EPY / year.length;
+  const equivPrincipal = stakeNet > 0 ? c.withdraw / (stakeNet / c.S) : 0;
+  const satPct = c.S / yl.sat, drepWin = annual / WPY * c.split / c.cap, ccWin = annual / WPY * (1 - c.split) / D.committeeSeats;
+  const drepYr = drepWin * WPY, ccYr = ccWin * WPY;
+  $('satNote').textContent = `Saturation point is ${ada(yl.sat)} (supply ÷ k=${P.k}). This is ${pct(satPct, 0)} of it${satPct > 1 ? ', so ' + ada(c.S - yl.sat) + ' earns nothing in one pool.' : '.'}`;
+  tiles($('fundTiles'), [
+    ...(m2 ? [['Withdrawn per year', ada(annual), usd(annual * c.price) + ' a year'],
+              ['Share of treasury', pct(annual / latest.treasury, 2), 'of ' + ada(latest.treasury) + ', each year']]
+           : [['Net yield, last 73 epochs', ada(annual), usd(annual * c.price) + ' a year'],
+              ['Return on principal', pct(annual / c.S, 2), 'gross ' + pct(annualGross / c.S, 2)]]),
+    ['Pool per window', ada(annual / WPY), '3 epochs, about 15 days'],
+    ['DRep share per window', ada(drepWin), ada(drepYr) + ' / ' + usd(drepYr * c.price) + ' a year'],
+    ['Committee seat per window', ada(ccWin), ada(ccYr) + ' / ' + usd(ccYr * c.price) + ' a year'],
+    m2 ? ['Staking equivalent', ada(equivPrincipal), 'principal Model 1 would lock for the same budget']
+       : ['Blocks per epoch', yl.blocks.toFixed(0), '±' + pct(1 / Math.sqrt(yl.blocks), 0) + ' luck swing each epoch'],
+  ]);
+  lineChart($('yieldChart'), hist.map(e => ({ label: e.e, y: epochYield(e, c.S, c.pledged, c.margin).net, e })),
+    p => `<b>Epoch ${p.e.e}</b><br>Net yield ${ada(p.y)}<br>Reserves ${ada(p.e.reserves)}<br>Fees ${ada(p.e.fees)} · ${int(p.e.blocks)} blocks`);
+  const first = epochYield(hist[0], c.S, c.pledged, c.margin).net;
+  $('fundNote').innerHTML = m2 ? `<b>The cost is explicit.</b> ${ada(annual)} leaves the treasury each year, about ${pct(annual / tIncome, 1)} of the treasury's roughly ${ada(tIncome)} annual income from monetary expansion and fees. Nothing is locked up and no pool is run. The pool per window is fixed in ada, so it does not decay with the reserve or swing with block luck, but the programme only continues while each renewal passes a DRep vote and fits the Net Change Limit.` : `<b>The yield is not new money.</b> Staking rewards are drawn from the reserve (${ada(latest.reserves)} left). Rewards that no pool earns flow back to the reserve, so staking ${ada(c.S)} of idle treasury ada pulls about ${ada(annualGross)} a year out of the reserve that would otherwise have stayed there. The yield also decays: the same principal earned ${ada(first)} an epoch at epoch ${hist[0].e} and ${ada(yl.net)} now, because the reserve shrinks ${pct(P.rho, 1)} every epoch.`;
+
+  // backtest
+  const tot = res.reduce((a, r) => (a.pool += r.pool, a.out += r.out, a.reserve += r.reserve, a), { pool: 0, out: 0, reserve: 0 });
+  const withActs = res.filter(r => r.n > 0), emptyN = res.length - withActs.length;
+  const med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+  const earn = new Map(); res.forEach(r => r.paid.forEach(i => { const e = earn.get(i) || { w: 0, a: 0, free: 0 }; e.w++; e.a += r.amtOf(i) * c.claim; if (!r.n) e.free += r.amtOf(i) * c.claim; earn.set(i, e); }));
+  const freeOut = res.filter(r => !r.n).reduce((s, r) => s + r.out, 0);
+  const yrs = []; let carry = 0;
+  res.forEach(r => { const k = Math.floor((r.w.s - windows[0].s) / EPY); const y = yrs[k] || (yrs[k] = { s: r.w.s, e: r.w.e, budget: 0, paid: 0, n: 0 }); y.e = r.w.e; y.budget += r.pool; y.paid += r.out; y.n += r.n; });
+  yrs.forEach((y, i) => { y.open = i === yrs.length - 1 && y.e - y.s + 1 < EPY - 6;   // the current, unfinished funding year
+    y.full = y.open && m2 ? c.withdraw : y.budget; y.carryIn = carry; y.request = Math.max(0, y.full - carry);
+    y.unpaid = m2 ? y.carryIn + y.request - y.paid : y.budget - y.paid; carry = y.unpaid; });
+  const cur = yrs[yrs.length - 1].open ? yrs[yrs.length - 1] : null, done = yrs.filter(y => !y.open);
+  const settled = done.reduce((s, y) => s + (y.budget - y.paid), 0), requested = yrs.reduce((s, y) => s + y.request, 0);
+  const yrLabel = (y, i) => `Year ${i + 1} · epochs ${y.s}–${y.open ? y.s + EPY - 1 : y.e}${y.open ? ` <span class="pill">in progress, at ${y.e}</span>` : ''}`;
+  if (!m2) {
+    $('years').innerHTML = `<table><tr><th>Funding year</th><th class="n">Yield</th><th class="n">Paid out</th><th class="n">Returned to treasury</th></tr>` + yrs.map((y, i) => `<tr><td>${yrLabel(y, i)}</td><td class="n">${ada(y.budget)}${y.open ? ' so far' : ''}</td><td class="n">${ada(y.paid)}${y.open ? ' so far' : ''}</td><td class="n">${y.open ? `<span class="muted">at year end · ${ada(y.unpaid)} held</span>` : ada(y.unpaid)}</td></tr>`).join('') + '</table>';
+    $('yearsNote').innerHTML = `There is no yearly request to deduct from, so unpaid shares go back to the treasury when a funding year ends: <b>${ada(settled)}</b> from the ${done.length} completed year${done.length === 1 ? '' : 's'}.${cur ? ` The current year is still running, so its ${ada(cur.unpaid)} of unpaid shares stays in the programme until the year closes.` : ''} The principal stays staked throughout.`;
+  } else {
+    $('years').innerHTML = `<table><tr><th>Funding year</th><th class="n">Budget</th><th class="n">Unpaid carried in</th><th class="n">Withdrawal requested</th><th class="n">Paid out</th><th class="n">Unpaid at year end</th></tr>` + yrs.map((y, i) => `<tr><td>${yrLabel(y, i)}</td><td class="n">${ada(y.full)}</td><td class="n">${y.carryIn ? '−' + ada(y.carryIn) : '–'}</td><td class="n">${ada(y.request)}</td><td class="n">${ada(y.paid)}${y.open ? ' so far' : ''}</td><td class="n">${y.open ? `<span class="muted">open · ${ada(y.unpaid)} still held</span>` : ada(y.unpaid)}</td></tr>`).join('') + '</table>';
+    $('yearsNote').innerHTML = `${ada(requested)} has been withdrawn across ${yrs.length} funding years, each request reduced by what the previous year left unpaid.${cur ? ` The current year is still running: ${ada(cur.paid)} paid so far, ${ada(cur.unpaid)} held for its remaining windows.` : ''} Whatever is unpaid when ${cur ? 'it' : 'the last year'} closes ${c.renew ? 'is deducted from the next request' : 'returns to the treasury'}, so the treasury's net cost is only what is actually paid out.`;
+  }
+  const ccEarn = new Map(), ccTot = res.reduce((s, r) => s + r.ccOut, 0), unclaimedTot = res.reduce((s, r) => s + r.unclaimed, 0);
+  res.forEach(r => { r.ccActive.forEach(i => { const e = ccEarn.get(i) || { on: 0, w: 0, a: 0 }; e.on++; ccEarn.set(i, e); });
+    r.ccIds.forEach(i => { const e = ccEarn.get(i) || { on: 0, w: 0, a: 0 }; e.w++; e.a += r.ccAmtOf(i) * c.claim; ccEarn.set(i, e); }); });
+  tiles($('btTiles'), [
+    ['Windows replayed', res.length, `epochs ${windows[0].s}–${windows[windows.length-1].e}`],
+    [m2 ? 'Budget over the period' : 'Yield generated', ada(tot.pool), ''],
+    ['Paid out', ada(tot.out), pct(tot.out / tot.pool, 0) + (m2 ? ' of budget' : ' of yield')],
+    [m2 ? 'Unpaid so far' : 'Returned to treasury', ada(m2 ? tot.reserve : settled), m2 ? 'deducted from the next request, or returned' : cur ? 'completed years · ' + ada(cur.unpaid) + ' held this year' : 'unpaid shares, each year'],
+    ['Windows with no actions', emptyN + ' of ' + res.length, c.empty === 'vacuous' ? ada(freeOut) + ' paid for zero votes' : m2 ? 'pool left unpaid' : 'pool returned to treasury'],
+    ['Median eligible per window', med(withActs.map(r => r.full.length)), 'of ' + med(withActs.map(r => r.reg)) + ' registered, windows with actions'],
+    ['Eligible but never claimed', ada(unclaimedTot), 'at a ' + Math.round(c.claim * 100) + '% claim rate'],
+    ['Distinct DReps ever eligible', earn.size, ''],
+    ['Committee seats eligible, typical window', med(withActs.map(r => r.ccPaid)) + ' of ' + D.committeeSeats, ada(ccTot) + ' paid to the committee in all'],
+  ]);
+  barChart($('btChart'), res, c);
+  barChart($('ccChart'), res, c, { val: r => r.ccPaid, cap: D.committeeSeats, H: 170, aria: 'Committee seats paid per window' });
+  $('oSeats').textContent = D.committeeSeats;
+  $('empty').options[1].textContent = m2 ? 'Pay nobody, the money stays unpaid' : 'Pay nobody, the money returns to the treasury';
+
+  const r = res[sel];
+  $('winTitle').textContent = `Epochs ${r.w.s}–${r.w.e}`;
+  $('winSummary').innerHTML = r.n === 0
+    ? (c.empty === 'vacuous' ? `No governance action fell in this window, so every registered DRep "voted on all of them". The top ${r.paid.length} by voting power above the floor can each claim <b>${ada(r.share)}</b> for doing nothing. About ${Math.round(r.claimedN)} of them are expected to.${r.claimOpen ? ` Claims stay open until the end of epoch ${r.w.e + CLAIM_EPOCHS}.` : ''}` : `No governance action fell in this window. The whole ${ada(r.pool)} pool ${m2 ? 'stays unpaid' : 'returns to the treasury'}.`)
+    : `${r.n} action${r.n > 1 ? 's' : ''}. <b>${r.full.length}</b> of ${r.reg} registered DReps voted on all of them with at least ${ada(c.floor)} of voting power${r.below ? `; ${r.below} more voted on all but sit below the floor` : ''}${r.n > 1 ? `, and ${r.missedOne} missed exactly one` : ''}. ${r.paid.length} are eligible to claim <b>${ada(r.share)}</b> each${r.cutoff ? `, with the cut-off at ${ada(r.cutoff)} of voting power` : `, leaving ${c.cap - r.paid.length} slots unfilled`}. ${r.ccPaid} of ${D.committeeSeats} committee seats are eligible for ${ada(r.ccShare)} each. At the assumed claim rate about <b>${Math.round(r.claimedN)}</b> DReps and <b>${Math.round(r.ccClaimedN)}</b> committee members go on to claim${r.claimOpen ? ` (claims for this window stay open until the end of epoch ${r.w.e + CLAIM_EPOCHS})` : ''}; ${ada(r.unclaimed)} is left unclaimed. In total ${ada(r.reserve)} ${m2 ? 'is unpaid' : 'returns to the treasury'}.`;
+  $('winActions').innerHTML = r.n ? `<table><tr><th>Action</th><th>Type</th><th class="n">DRep votes</th></tr>` + r.acts.map(a => {
+    const vs = a.votes.filter(v => v[2] <= r.w.e), t = k => vs.filter(v => v[1] === k).length;
+    return `<tr><td><a href="https://adastat.net/governances/${esc(a.id)}" target="_blank" rel="noopener">${esc(a.title || shortId(a.id))}</a>${a.withdrawal ? `<br><span class="muted">${ada(a.withdrawal)} withdrawal</span>` : ''}<br><span class="muted">submitted ${a.proposed} · ${esc(a.outcome)}${a.end ? ' ' + a.end : ''}</span></td><td><span class="pill">${TYPE[a.type] || esc(a.type)}</span></td><td class="n">${vs.length}<br><span class="muted">${t('Y')}Y ${t('N')}N ${t('A')}A</span></td></tr>`; }).join('') + '</table>'
+    : '<p style="padding:14px;margin:0">None.</p>';
+  $('winDreps').innerHTML = r.paid.length ? `<table><tr><th class="n">#</th><th>DRep</th><th class="n">Voting power</th><th class="n">Can claim</th></tr>` + r.paid.map((i, k) => `<tr><td class="n">${k+1}</td><td>${esc(drepName(i))}</td><td class="n">${ada(r.pow[i])}</td><td class="n">${ada(r.amtOf(i))}</td></tr>`).join('') + '</table>' : '<p style="padding:14px;margin:0">Nobody is eligible in this window.</p>';
+  const ccRows = [...new Set([...r.ccActive, ...r.ccCnt.keys()])];
+  $('winCC').innerHTML = ccRows.length ? `<table><tr><th>Member</th><th class="n">Voted on</th><th class="n">Can claim</th></tr>` + ccRows.map(i => { const k = r.ccCnt.get(i) || 0, paidNow = r.ccIds.includes(i);
+    return `<tr><td>${esc(ccName(i))}</td><td class="n">${r.n ? k + ' of ' + r.n : 'nothing to vote on'}</td><td class="n">${paidNow ? ada(r.ccAmtOf(i)) : '<span class="muted">' + 'not eligible' + '</span>'}</td></tr>`; }).join('') + '</table>' : '<p style="padding:14px;margin:0">No committee votes recorded around this window.</p>';
+  $('ccEarners').innerHTML = `<table><tr><th>Member</th><th>Seat</th><th class="n">Windows eligible</th><th class="n">Expected total</th></tr>` + [...ccEarn.entries()].sort((a, b) => b[1].a - a[1].a).map(([i, e]) => `<tr><td>${esc(ccName(i))}</td><td><span class="pill">${D.cc[i].seated ? 'current' : 'former'}</span></td><td class="n">${e.w} of ${e.on} served</td><td class="n">${ada(e.a)}</td></tr>`).join('') + '</table>';
+  const top = [...earn.entries()].sort((a, b) => b[1].a - a[1].a).slice(0, 40), lastPow = D.power[D.lastEpoch];
+  $('earners').innerHTML = `<table><tr><th>DRep</th><th class="n">Windows eligible</th><th class="n">Expected total</th><th class="n">Of which, empty windows</th><th class="n">Voting power now</th></tr>` + top.map(([i, e]) => `<tr><td>${esc(drepName(i))}</td><td class="n">${e.w} of ${res.length}</td><td class="n">${ada(e.a)}</td><td class="n">${ada(e.free)}</td><td class="n">${lastPow[i] ? ada(lastPow[i]) : '–'}</td></tr>`).join('') + '</table>';
+
+  // response
+  const rp = response(c, res, annual), biggest = rp.holders[0], top10 = rp.holders.slice(0, 10).reduce((s, h) => s + h.n, 0);
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  tiles($('respTiles'), [
+    ['Paid places taken', rp.filled + ' of ' + c.cap, 'held by ' + plural(rp.holders.length, 'separate DRep')],
+    ['Voting power needed for a place', ada(rp.cutoff), rp.binding ? 'all places are taken, so the bar rises' : 'just the minimum, as places are still free'],
+    ['One place pays', ada(rp.perSlot) + ' / yr', 'about ' + usd(rp.perSlot * c.price)],
+    ['Extra return on that ada', pct(rp.perSlot / rp.cutoff, 2) + ' / yr', 'on top of ordinary staking rewards'],
+    ['Biggest single earner', biggest ? plural(biggest.n, 'place') : '–', biggest ? ada(biggest.n * rp.perSlot) + ' a year' : ''],
+    ['Ten biggest earners take', pct(top10 / c.cap, 0), 'of everything paid to DReps'],
+  ]);
+  $('respTable').innerHTML = `<table><tr><th>DRep</th><th class="n">Voting power</th><th class="n">Paid places</th><th class="n">Per year</th></tr>` + rp.holders.slice(0, 60).map(h => `<tr><td>${esc(drepName(h.i))}${h.joiner ? ' <span class="pill">starts voting on everything</span>' : ''}</td><td class="n">${ada(rp.pow[h.i])}</td><td class="n">${h.n}</td><td class="n">${ada(h.n * rp.perSlot)}</td></tr>`).join('') + '</table>';
+  const fl0 = Math.max(1, c.floor);
+  const votesYr = D.actions.filter(a => a.proposed > D.lastEpoch - EPY).length, fee = (P.minFeeB + P.minFeeA * 450) / 1e6;
+  $('respText').innerHTML = `<h3>What this shows</h3>
+    <p><b>Where things stand today.</b> In the last 150 days, ${rp.diligent.length} of ${rp.reg.length} registered DReps voted on every one of the ${rp.recent.length} proposals that were decided. With the slider above, ${rp.joiners.length} more begin doing so.</p>
+    <p><b>Qualifying costs almost nothing.</b> Registering as a DRep takes a ${int(P.drepDeposit)} ₳ deposit that is refunded on leaving, and each vote costs about ${fee.toFixed(2)} ₳ in network fees. The past year had ${votesYr} proposals, so voting on all of them cost roughly ${(votesYr * fee).toFixed(0)} ₳. A paid place is worth ${ada(rp.perSlot)} a year.</p>
+    <p><b>Why splitting pays.</b> ${rp.binding ? `Every DRep ID is paid the same amount, so voting power beyond ${ada(rp.cutoff)} earns nothing more. Someone with ten times that much does better as ten separate DReps, collecting ten payments. Ada delegated to your own DRep stays yours and keeps earning staking rewards, so splitting is free.` : `Not all ${c.cap} places are taken, so the only requirement is the ${ada(fl0)} minimum. Anyone holding that much can register a DRep, delegate to it, vote on everything and collect a full share, an extra ${pct(rp.perSlot / fl0, 1)} a year on that ada. Someone holding ten times as much can do it ten times. This continues until all ${c.cap} places are taken.`}</p>
+    ${rp.abst ? `<p><b>More voting changes results, as intended.</b> When a DRep does not vote, their voting power counts against a proposal. When they vote Abstain, it is left out of the count. So more DReps taking part means results depend more on those who vote Yes or No. An example: on the latest treasury spending proposal that was decided, Yes votes were about ${pct(rp.abst.now, 0)} of the voting power that counted. Had ${Math.round(c.adopt * 100)}% of the silent voting power voted Abstain instead, the same Yes votes would have been about <b>${pct(rp.abst.then, 0)}</b>. It needs ${pct(P.dvtTreasuryWithdrawal || .67, 0)} to pass. <span class="muted">These percentages are approximate.</span></p>` : ''}`;
+
+  // economics
+  const stakeShare = c.S / latest.active, paidYr = tot.out / res.length * WPY;
+  const pieces = annual / WPY, passPct = pct(P.dvtTreasuryWithdrawal || .67, 0);
+  const cardPay = ['What each person receives', `<p>A DRep who qualifies in every window receives <b>${ada(drepYr)}</b> a year (about ${usd(drepYr * c.price)}). A committee member receives <b>${ada(ccYr)}</b> (about ${usd(ccYr * c.price)}). None of it arrives automatically: each share has to be claimed through the claim portal within ${CLAIM_EPOCHS * 5} days, and this page assumes ${Math.round(c.claim * 100)}% of eligible people do.</p><p>The amount is deliberately the same for everyone, whatever their size and however they vote. That includes DReps who use software to vote automatically. The only ones left out are Cardano's two built-in automatic options, "always abstain" and "always no confidence".</p>`];
+  const cardHist = ['What the past suggests', `<p>Replayed over ${res.length} windows of real history, ${pct(tot.out / tot.pool, 0)} of the money would have been paid out, about ${ada(paidYr)} a year. All of it would have gone to people who voted anyway, since nobody was being paid then. The open question is how many more would vote once there is a reward.</p><p>${emptyN} of the ${res.length} windows had no proposals at all. ${c.empty === 'vacuous' ? `As the rules stand, those windows still pay out ${ada(freeOut)} to the largest DReps, for no votes.` : `With the "pay nobody" setting, that money ${m2 ? 'reduces the next request or returns to the treasury' : 'returns to the treasury'}.`}</p>`];
+  $('econ').innerHTML = (m2 ? [
+    ['Where the money comes from', `<p>Directly from the treasury: <b>${ada(annual)} a year</b>. That is ${pct(annual / latest.treasury, 2)} of the ${ada(latest.treasury)} the treasury holds, and ${pct(annual / tIncome, 1)} of what flows into it each year.</p><p>The cost is out in the open. It sits in the yearly budget beside every other spending request and counts toward the cap on total treasury spending. Staking rewards are not affected.</p>`],
+    ['How it compares with Model 1', `<p>To produce the same budget from staking rewards, Model 1 would have to set aside about ${ada(equivPrincipal)}${equivPrincipal > yl.sat ? `, more than a single stake pool can usefully hold (${ada(yl.sat)})` : ''}. This version sets nothing aside.</p><p>The price of that is certainty. Every year DReps must approve the money again, with ${passPct} of voting power in favour. The community can shrink or stop the programme at each renewal, and nobody can rely on it beyond the year already funded.</p>`],
+    cardPay, cardHist,
+    ['Running it', `<p>There is no stake pool to operate. Each window's pot is a fixed ${ada(pieces)}, known in advance.</p><p>It still needs a smart contract to make the payments and someone responsible for it. Money that nobody earned is taken off the next year's request, or goes back to the treasury if the programme ends. On past behaviour that is ${ada(tot.reserve / res.length * WPY)} a year, so the real cost to the treasury is about ${ada(paidYr)} a year, not ${ada(annual)}.</p>`],
+    ['Does Cardano\'s constitution allow it?', `<p>Yes, as an ordinary treasury spending request. Like any other it must fit under the yearly spending cap, set money aside for an independent audit, and name someone responsible for the funds (Article II, Section 7). The constitution says treasury money waiting to be paid out must not be staked, and here it is not.</p><p>Does paying voters create a conflict of interest? The reward is the same whichever way someone votes, so it does not push any decision one way. The exception is the vote that funds the programme itself, where voters decide on their own reward. In this version that vote comes round every year.</p>`],
+  ] : [
+    ['Where the money comes from', `<p>The staked ada is never spent. The rewards it earns are, and those rewards are newly released ada from Cardano's reserve, the supply not yet in circulation. Rewards that no one earns stay in the reserve, so staking ${ada(c.S)} draws out about <b>${ada(annualGross)} a year</b> that would otherwise have stayed there.</p><p>That is ${pct(annualGross / (latest.reserves * P.rho * EPY), 2)} of all the ada released in a year. Other stakers' rewards are not reduced directly. The cost is spread thinly across every ada holder, and it never appears as a line in the treasury budget.</p>`],
+    ['How it compares with Model 2', `<p>Model 2 would pay for the same programme by asking the treasury for ${ada(annual)} a year, with nothing set aside, no stake pool, and a fresh vote each year.</p><p>What staking buys is permanence: one approval, and the payments continue with no further votes. In return, ${ada(c.S)} is tied up, which is ${pct(c.S / latest.treasury, 1)} of the ${ada(latest.treasury)} treasury, and cannot be used for anything else.</p>`],
+    cardPay, cardHist,
+    ['Running the stake pool', `<p>A stake pool earns nothing extra on ada above a fixed size, currently ${ada(yl.sat)}. ${ada(c.S)} is ${pct(satPct, 0)} of that, and would make this one of the largest pools on the network, producing about ${yl.blocks.toFixed(0)} blocks every five days.</p><p>If the programme runs the pool itself it earns the full rate but takes on the technical work. If it uses an existing operator it earns about ${pct(1 - 1 / (1 + P.a0), 0)} less. Either way, everyone's reward depends on that one pool staying online.</p>`],
+    ['Does Cardano\'s constitution allow it?', `<p>The constitution says ada taken from the treasury must not be staked while an administrator is holding it before passing it on (Article II, Section 7(6)). In this design the ada is paid in full to a vendor, which holds and stakes it as the final recipient. Read literally, the rule then does not apply. The Constitutional Committee decides whether it accepts that reading.</p><p>Does paying voters create a conflict of interest? The reward is the same whichever way someone votes, so it does not push any decision one way. The exception is the single vote that sets the programme up, which needs ${passPct} of DRep voting power and where voters decide on their own reward.</p>`],
+  ]).map(([h, b]) => `<div><h3>${h}</h3>${b}</div>`).join('');
+
+  // plain-language summary at the top
+  const typical = med(withActs.map(r => r.paid.length));
+  tiles($('glance'), [
+    ['Reward budget', ada(annual) + ' / yr', 'about ' + usd(annual * c.price) + (m2 ? ', requested from the treasury' : ', earned by ' + ada(c.S) + ' staked')],
+    ['One committee member would receive', ada(ccYr) + ' / yr', 'about ' + usd(ccYr * c.price) + ', if they qualify in every window'],
+    ['One DRep would receive', ada(drepYr) + ' / yr', 'about ' + usd(drepYr * c.price) + ', if they qualify in every window'],
+    ['DReps who would have qualified', typical + ' of ' + c.cap + ' places', 'in a typical window, going by real votes'],
+    ['Share of the budget paid out', pct(tot.out / tot.pool, 0), 'the rest goes back to the treasury'],
+  ]);
+  $('rules').innerHTML = `
+    <li><b>DReps</b> qualify in a window if they hold at least ${ada(c.floor)} of voting power, vote on every proposal decided in it, and are among the ${c.cap} largest DReps who did.</li>
+    <li>A proposal is <b>decided in a window</b> when it is ratified there or reaches the end of its ${P.govActionLifetime}-epoch voting period there. Votes cast at any point while it was open count, so a proposal belongs to exactly one window.</li>
+    <li>Qualifying DReps split <b>${Math.round(c.split * 100)}%</b> of the window's pot. Each gets one ${c.cap}th of it, whatever their size.</li>
+    <li><b>Committee members</b> qualify by voting on every proposal decided in the window. Each gets one ${D.committeeSeats}th of the other <b>${Math.round((1 - c.split) * 100)}%</b>.</li>
+    <li>How someone votes never matters. Yes, No and Abstain count the same.</li>
+    <li><b>Nothing is paid automatically.</b> Once eligible, a DRep or committee member must claim their share through a claim portal, proving control of their governance key, within ${CLAIM_EPOCHS} epochs (about ${CLAIM_EPOCHS * 5} days) of the window closing. An unclaimed share is treated like one nobody qualified for.</li>
+    <li>Shares nobody qualified for ${m2 ? 'reduce the next year\'s request, or return to the treasury if the programme ends' : 'return to the treasury at the end of each funding year'}.</li>`;
+}
+
+$('asof').textContent = `Chain data from Koios, fetched ${new Date(D.fetchedAt * 1000).toISOString().slice(0, 10)} at epoch ${D.tipEpoch}: ${D.actions.length} governance actions, ${D.actions.reduce((s, a) => s + a.votes.length, 0).toLocaleString()} DRep votes, ${D.dreps.length} DReps.`;
+$('foot').innerHTML = `Simplifications: yield is the formula's expected value with no block-production luck, the two-epoch reward lag is ignored, claims are applied at the chosen average rate, and committee eligibility is counted from hot-key votes rather than seat records. Refresh the data with <span class="mono">python tools/fetch_data.py</span>.`;
+$('claim').addEventListener('input', () => { $('claimNum').value = $('claim').value; });
+$('claimNum').addEventListener('input', () => { $('claim').value = Math.max(0, Math.min(100, +$('claimNum').value || 0)); });
+document.querySelectorAll('input,select').forEach(el => el.addEventListener('input', render));
+document.querySelectorAll('.mcard').forEach(b => b.onclick = () => { $('model').value = b.dataset.m; render(); });
+$('prevW').onclick = () => { sel = Math.max(0, sel - 1); render(); };
+$('nextW').onclick = () => { sel = Math.min(windows.length - 1, sel + 1); render(); };
+render();
+</script>
+</body>
+</html>
