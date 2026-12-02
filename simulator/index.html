@@ -203,7 +203,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:22px}
     <div class="scroll" id="earners"></div>
     <h3 style="margin-top:22px">Committee members over the whole period</h3>
     <div class="scroll" id="ccEarners"></div>
-    <p class="muted" style="font-size:12.5px;margin-top:8px">Names come from the signed explanations members publish with their votes. A member's time in their seat runs from the election action that seated them to the one that replaced them. A member with no votes for more than 12 epochs before being replaced is treated as having stepped down after their last vote. Membership changed over the period, which is why more than seven names appear.</p>
+    <p class="muted" style="font-size:12.5px;margin-top:8px">Names come from the signed explanations members publish with their votes. A member's time in their seat runs from the election action that seated them to the one that replaced them. A member with no votes for more than 12 epochs before being replaced is treated as having stepped down after their last vote. Cardano Atlantic Council is recorded as retiring at epoch 592. Membership changed over the period, which is why more than seven names appear.</p>
   </section>
 
   <!-- 3 RESPONSE -->
@@ -269,9 +269,12 @@ const latest = hist[hist.length - 1];
 const CCVOTE = D.cc.map(() => null);
 for (const a of D.actions) for (const [i,, e] of a.cc) { const v = CCVOTE[i] || (CCVOTE[i] = [e, e]); v[0] = Math.min(v[0], e); v[1] = Math.max(v[1], e); }
 const CCBOUND = [D.epochs[0].e, ...D.actions.filter(a => a.type === 'NewCommittee' && a.outcome === 'enacted').map(a => a.end + 1)].sort((a, b) => a - b);
+// Known retirements, which the chain data does not record. Cardano Atlantic Council retired at epoch 592.
+const CCRETIRED = { 'cc_hot1qvr7p6ms588athsgfd0uez5m9rlhwu3g9dt7wcxkjtr4hhsq6ytv2': 592 };
 const CCSPAN = D.cc.map((m, i) => { const v = CCVOTE[i]; if (!v) return null;
   const start = Math.max(...CCBOUND.filter(b => b <= v[0]), CCBOUND[0]);
   const next = CCBOUND.find(b => b > v[1]);
+  if (CCRETIRED[m.id]) return [start, CCRETIRED[m.id]];
   return [start, m.seated ? Infinity : next == null || next - v[1] > 12 ? v[1] : next - 1]; });
 // First epoch each DRep is seen on chain (first voting-power snapshot or first vote).
 const DSEEN = new Map();
