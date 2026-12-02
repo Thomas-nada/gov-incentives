@@ -203,7 +203,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:22px}
     <div class="scroll" id="earners"></div>
     <h3 style="margin-top:22px">Committee members over the whole period</h3>
     <div class="scroll" id="ccEarners"></div>
-    <p class="muted" style="font-size:12.5px;margin-top:8px">Names come from the signed explanations members publish with their votes. A member is counted as serving from their first recorded vote to their last, or to today if they hold a seat now. Membership changed over the period, which is why more than seven names appear.</p>
+    <p class="muted" style="font-size:12.5px;margin-top:8px">Names come from the signed explanations members publish with their votes. A member's time in their seat runs from the election action that seated them to the one that replaced them. A member with no votes for more than 12 epochs before being replaced is treated as having stepped down after their last vote. Membership changed over the period, which is why more than seven names appear.</p>
   </section>
 
   <!-- 3 RESPONSE -->
@@ -263,9 +263,20 @@ const hist = D.epochs.filter(e => e.e <= D.lastEpoch && e.blocks > 0);
 const latest = hist[hist.length - 1];
 
 // committee: first and last epoch each member voted in (current seat holders stay open-ended)
-const CCSPAN = D.cc.map(() => null);
-for (const a of D.actions) for (const [i,, e] of a.cc) { const s = CCSPAN[i] || (CCSPAN[i] = [e, e]); s[0] = Math.min(s[0], e); s[1] = Math.max(s[1], e); }
-D.cc.forEach((m, i) => { if (m.seated && CCSPAN[i]) CCSPAN[i][1] = Infinity; });
+// Committee service periods. A seat starts when the election action that created it took effect
+// and ends when the next one replaced it. A member with no votes for more than 12 epochs before
+// that point is treated as having stepped down after their last vote.
+const CCVOTE = D.cc.map(() => null);
+for (const a of D.actions) for (const [i,, e] of a.cc) { const v = CCVOTE[i] || (CCVOTE[i] = [e, e]); v[0] = Math.min(v[0], e); v[1] = Math.max(v[1], e); }
+const CCBOUND = [D.epochs[0].e, ...D.actions.filter(a => a.type === 'NewCommittee' && a.outcome === 'enacted').map(a => a.end + 1)].sort((a, b) => a - b);
+const CCSPAN = D.cc.map((m, i) => { const v = CCVOTE[i]; if (!v) return null;
+  const start = Math.max(...CCBOUND.filter(b => b <= v[0]), CCBOUND[0]);
+  const next = CCBOUND.find(b => b > v[1]);
+  return [start, m.seated ? Infinity : next == null || next - v[1] > 12 ? v[1] : next - 1]; });
+// First epoch each DRep is seen on chain (first voting-power snapshot or first vote).
+const DSEEN = new Map();
+for (const e of Object.keys(D.power).map(Number).sort((a, b) => a - b)) for (const k in D.power[e]) if (k[0] !== 'd' && !DSEEN.has(+k)) DSEEN.set(+k, e);
+for (const a of D.actions) for (const [i,, e] of a.votes) if (!DSEEN.has(i) || DSEEN.get(i) > e) DSEEN.set(i, e);
 const ccName = i => D.cc[i].name || shortId(D.cc[i].id);
 
 // ── windows ──────────────────────────────────────────────────────────────────
@@ -305,21 +316,25 @@ function evalWindow(w, c) {
   for (const a of cActs) for (const [i,, ve] of a.cc) if (ve <= w.e) ccCnt.set(i, (ccCnt.get(i) || 0) + 1);
   const reg = Object.keys(pow).filter(k => !k.startsWith('drep_')).map(Number);
   const n = dActs.length, nC = cActs.length, pays = n > 0 || c.empty === 'vacuous', paysC = nC > 0 || c.empty === 'vacuous';
-  const votedAll = pays ? reg.filter(i => (cnt.get(i) || 0) === n) : [];
+  // a proposal only counts for someone who could vote on it: registered (DRep) or seated (committee) before its voting closed
+  const need = i => { const f = DSEEN.get(i); let k = 0; for (const a of dActs) if (f <= a.end - 1) k++; return k; };
+  const ccNeed = i => { const sp = CCSPAN[i]; let k = 0; if (sp) for (const a of cActs) if (sp[0] <= a.end - 1 && sp[1] >= a.proposed) k++; return k; };
+  const ok = (have, want) => want > 0 ? have === want : c.empty === 'vacuous';
+  const votedAll = pays ? reg.filter(i => ok(cnt.get(i) || 0, need(i))) : [];
   const full = votedAll.filter(i => pow[i] >= c.floor).sort((a, b) => pow[b] - pow[a]);
   const below = votedAll.length - full.length;
-  const missedOne = n > 1 ? reg.filter(i => (cnt.get(i) || 0) === n - 1).length : 0;
+  const missedOne = n > 1 ? reg.filter(i => { const k = need(i); return k > 1 && (cnt.get(i) || 0) === k - 1; }).length : 0;
   const paid = full.slice(0, c.cap);
   const share = pool * c.split / c.cap, ccShare = pool * (1 - c.split) / D.committeeSeats;
   const ccActive = D.cc.map((_, i) => i).filter(i => ccCnt.has(i) || (CCSPAN[i] && CCSPAN[i][0] <= w.e && CCSPAN[i][1] >= w.s));
-  const ccIds = !paysC ? [] : nC === 0 ? ccActive.slice(0, D.committeeSeats) : [...ccCnt.entries()].filter(e => e[1] === nC).map(e => e[0]).slice(0, D.committeeSeats);
+  const ccIds = !paysC ? [] : ccActive.filter(i => ok(ccCnt.get(i) || 0, ccNeed(i))).slice(0, D.committeeSeats);
   const ccPaid = !paysC ? 0 : nC === 0 ? D.committeeSeats : ccIds.length;
   // nothing is paid automatically: each eligible account must claim through the portal before the deadline
   // the claim rate is applied as an average, so no named account is shown as having claimed or not
   const claimedN = paid.length * c.claim, ccClaimedN = ccPaid * c.claim;
   const out = claimedN * share + ccClaimedN * ccShare;
   const unclaimed = paid.length * share + ccPaid * ccShare - out, claimOpen = w.e + CLAIM_EPOCHS > D.lastEpoch;
-  return { w, acts, pool, n, nC, reg: reg.length, full, paid, missedOne, below, share, ccShare, ccPaid, ccIds, ccActive, ccCnt, claimedN, ccClaimedN, unclaimed, claimOpen, out, amtOf: () => share, ccAmtOf: () => ccShare, ccOut: ccClaimedN * ccShare, reserve: pool - out,
+  return { w, acts, pool, n, nC, reg: reg.length, full, paid, missedOne, below, share, ccShare, ccPaid, ccIds, ccActive, ccCnt, ccNeed, claimedN, ccClaimedN, unclaimed, claimOpen, out, amtOf: () => share, ccAmtOf: () => ccShare, ccOut: ccClaimedN * ccShare, reserve: pool - out,
            cutoff: paid.length === c.cap ? pow[paid[paid.length - 1]] : 0, pow, cnt };
 }
 
@@ -496,7 +511,7 @@ function render() {
   $('winDreps').innerHTML = r.paid.length ? `<table><tr><th class="n">#</th><th>DRep</th><th class="n">Voting power</th><th class="n">Can claim</th></tr>` + r.paid.map((i, k) => `<tr><td class="n">${k+1}</td><td>${esc(drepName(i))}</td><td class="n">${ada(r.pow[i])}</td><td class="n">${ada(r.amtOf(i))}</td></tr>`).join('') + '</table>' : '<p style="padding:14px;margin:0">Nobody is eligible in this window.</p>';
   const ccRows = [...new Set([...r.ccActive, ...r.ccCnt.keys()])];
   $('winCC').innerHTML = ccRows.length ? `<table><tr><th>Member</th><th class="n">Voted on</th><th class="n">Can claim</th></tr>` + ccRows.map(i => { const k = r.ccCnt.get(i) || 0, paidNow = r.ccIds.includes(i);
-    return `<tr><td>${esc(ccName(i))}</td><td class="n">${r.nC ? k + ' of ' + r.nC : 'nothing it could vote on'}</td><td class="n">${paidNow ? ada(r.ccAmtOf(i)) : '<span class="muted">' + 'not eligible' + '</span>'}</td></tr>`; }).join('') + '</table>' : '<p style="padding:14px;margin:0">No committee votes recorded around this window.</p>';
+    return `<tr><td>${esc(ccName(i))}</td><td class="n">${r.ccNeed(i) ? k + ' of ' + r.ccNeed(i) : 'nothing it could vote on'}</td><td class="n">${paidNow ? ada(r.ccAmtOf(i)) : '<span class="muted">' + 'not eligible' + '</span>'}</td></tr>`; }).join('') + '</table>' : '<p style="padding:14px;margin:0">No committee votes recorded around this window.</p>';
   $('ccEarners').innerHTML = `<table><tr><th>Member</th><th>Seat</th><th class="n">Windows eligible</th><th class="n">Expected total</th></tr>` + [...ccEarn.entries()].sort((a, b) => b[1].a - a[1].a).map(([i, e]) => `<tr><td>${esc(ccName(i))}</td><td><span class="pill">${D.cc[i].seated ? 'current' : 'former'}</span></td><td class="n">${e.w} of ${e.on} served</td><td class="n">${ada(e.a)}</td></tr>`).join('') + '</table>';
   const top = [...earn.entries()].sort((a, b) => b[1].a - a[1].a).slice(0, 40), lastPow = D.power[D.lastEpoch];
   $('earners').innerHTML = `<table><tr><th>DRep</th><th class="n">Windows eligible</th><th class="n">Expected total</th><th class="n">Of which, empty windows</th><th class="n">Voting power now</th></tr>` + top.map(([i, e]) => `<tr><td>${esc(drepName(i))}</td><td class="n">${e.w} of ${res.length}</td><td class="n">${ada(e.a)}</td><td class="n">${ada(e.free)}</td><td class="n">${lastPow[i] ? ada(lastPow[i]) : '–'}</td></tr>`).join('') + '</table>';
@@ -556,7 +571,7 @@ function render() {
     <li>A proposal is <b>decided in a window</b> when it is ratified there or reaches the end of its ${P.govActionLifetime}-epoch voting period there. Votes cast at any point while it was open count, so a proposal belongs to exactly one window.</li>
     <li>Qualifying DReps split <b>${Math.round(c.split * 100)}%</b> of the window's pot. Each gets one ${c.cap}th of it, whatever their size.</li>
     <li><b>Committee members</b> qualify by voting on every proposal decided in the window. Each gets one ${D.committeeSeats}th of the other <b>${Math.round((1 - c.split) * 100)}%</b>.</li>
-    <li>Only proposals a role is allowed to vote on count for that role. The committee cannot vote on changes to its own membership or on no-confidence motions, so those never count against a committee member.</li>
+    <li><b>Nobody is penalised for a vote they could not cast.</b> A proposal only counts for someone who was able to vote on it. That excludes proposal types a role may not vote on (the committee cannot vote on its own membership or on no-confidence motions), proposals whose voting closed before a DRep registered, and proposals outside a committee member's time in their seat.</li>
     <li>How someone votes never matters. Yes, No and Abstain count the same.</li>
     <li><b>Nothing is paid automatically.</b> Once eligible, a DRep or committee member must claim their share through a claim portal, proving control of their governance key, within ${CLAIM_EPOCHS} epochs (about ${CLAIM_EPOCHS * 5} days) of the window closing. An unclaimed share is treated like one nobody qualified for.</li>
     <li><b>Running costs are covered, nothing more.</b> The organisation running the programme is reimbursed up to ${ada(c.ops)} a year for what it costs to operate, not counting staff time. ${m2 ? 'That amount is listed separately in the yearly treasury request.' : 'It is taken from the staking rewards before the reward pot is filled.'} It is not a fee or an income, and any part not spent is treated like unpaid shares.</li>
