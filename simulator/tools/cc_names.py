@@ -8,6 +8,15 @@ from fetch_data import call, paged, OUT
 
 GATEWAYS = ["https://ipfs.blockfrost.dev/ipfs/", "https://ipfs.io/ipfs/", "https://gateway.pinata.cloud/ipfs/", "https://dweb.link/ipfs/"]
 
+# Members whose vote explanations carry no author name. Identified from the cold credentials
+# listed in the on-chain committee election actions (proposed in epochs 573 and 646).
+KNOWN = {
+    "cc_hot1qfj0jatguuhl0cqrtd96u7asszssa3h6uhq08q0dgqzn5jgjfy0l0": "KtorZ",
+    "cc_hot1qf5tkz6zwcpplq3kgpt2486d8za943vmymqkdjl249qgw3s2y5r9y": "Phil_uplc (Philip DiSarro)",
+    "cc_hot1qgsl88anw66s9yg9hqzux6yujm3wwgcd8mjdt92pp7qn7nqcsc3nq": "Leandros BSP",
+    "cc_hot1q2ccqmm64956nc65aw65gcn9354c3ldlfqp03qh2v2y5ueqhzw8g4": "Marek Mahut (Pitkind)",
+}
+
 def fetch_doc(url):
     if url.startswith("ipfs://"): urls = [g + url[7:] for g in GATEWAYS]
     elif url.startswith("https://"): urls = [url] + ([g + url.split("/ipfs/", 1)[1] for g in GATEWAYS] if "/ipfs/" in url else [])
@@ -34,6 +43,8 @@ def cc_names(ccs):
     for r in rows:
         if r.get("meta_url"): urls.setdefault(r["voter_id"], []).append(r["meta_url"])
     for c in ccs:
+        if c["id"] in KNOWN:
+            c["name"] = KNOWN[c["id"]]; continue
         for u in urls.get(c["id"], [])[:4]:
             n = author(fetch_doc(u))
             if n: c["name"] = n; break
