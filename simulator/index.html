@@ -146,7 +146,8 @@ footer{color:var(--muted);font-size:12.5px;margin-top:22px}
       <div class="ctl m2"><label>When the current year ends</label><select id="renew"><option value="1">Programme is renewed: leftover money reduces the next request</option><option value="0">Programme ends: leftover money returns to the treasury</option></select><small>Between earlier years the programme is treated as renewed.</small></div>
       <div class="ctl m1"><label>Amount staked <span id="oPrincipal"></span></label><input type="range" id="principal" min="5" max="160" step="1" value="75"><small id="satNote"></small></div>
       <div class="ctl m1"><label>Who runs the stake pool</label><select id="pledged"><option value="1">The programme runs its own pool (earns more)</option><option value="0">An existing pool operator (earns less)</option></select><small>A pool earns up to 30% more when the staked ada is the operator's own.</small></div>
-      <div class="ctl m1"><label>Running cost or operator fee <span id="oMargin"></span></label><input type="range" id="margin" min="0" max="5" step="0.5" value="1"><small>Taken from the rewards, on top of a fixed <span id="oMinCost"></span> ₳ per epoch.</small></div>
+      <div class="ctl m1"><label>Stake pool fee <span id="oMargin"></span></label><input type="range" id="margin" min="0" max="5" step="0.5" value="1"><small>The pool's own fee, taken from the rewards on top of a fixed <span id="oMinCost"></span> ₳ per epoch.</small></div>
+      <div class="ctl"><label>Operating costs covered (₳ per year)</label><input type="number" id="ops" min="0" step="5000" value="50000"><small>Paid to whoever runs the programme, for costs only: hosting, the claim portal, the payout contract, audits<span class="m1">, pool servers</span>. No staff pay, no profit. The starting figure is a placeholder until there is a real cost estimate.</small></div>
       <div class="ctl"><label>Price of one ada (USD)</label><input type="number" id="price" min="0.01" step="0.01" value="0.15"><small>Used only to show dollar values. About $0.147 on 2 Dec 2026.</small></div>
     </div>
     <div class="tiles" id="fundTiles"></div>
@@ -248,13 +249,14 @@ const EP = new Map(D.epochs.map(e => [e.e, e]));
 const TYPE = {TreasuryWithdrawals:'Treasury', InfoAction:'Info', ParameterChange:'Parameter', HardForkInitiation:'Hard fork', NewConstitution:'Constitution', NewCommittee:'Committee', NoConfidence:'No confidence'};
 
 // ── ledger reward formula ────────────────────────────────────────────────────
-function epochYield(ep, S, pledged, margin) {
+function epochYield(ep, S, pledged, margin, ops = 0) {
   const eta = Math.min(1, ep.blocks / 21600);
   const R = (P.rho * ep.reserves * eta + ep.fees) * (1 - P.tau);
   const z0 = 1 / P.k, sp = Math.min(S / ep.supply, z0), s = pledged ? sp : 0;
   const gross = R / (1 + P.a0) * (sp + s * P.a0 * (sp - s * (z0 - sp) / z0) / z0);
-  const afterFixed = Math.max(0, gross - P.minPoolCost);
-  return { gross, net: afterFixed * (1 - margin), pot: R, sat: ep.supply * z0,
+  if (pledged) margin = 0;   // the programme's own pool pays its fee to itself
+  const afterFixed = pledged ? gross : Math.max(0, gross - P.minPoolCost);
+  return { gross, net: Math.max(0, afterFixed * (1 - margin) - ops), pot: R, sat: ep.supply * z0,
            blocks: ep.blocks * S / ep.active };
 }
 const hist = D.epochs.filter(e => e.e <= D.lastEpoch && e.blocks > 0);
@@ -279,7 +281,7 @@ buildWindows();
 let sel = windows.length - 1;
 
 function cfg() {
-  return { renew: $('renew').value === '1', model: $('model').value, withdraw: Math.max(0, +$('withdraw').value || 0), S: +$('principal').value * 1e6, pledged: $('pledged').value === '1', margin: +$('margin').value / 100,
+  return { ops: Math.max(0, +$('ops').value || 0), renew: $('renew').value === '1', model: $('model').value, withdraw: Math.max(0, +$('withdraw').value || 0), S: +$('principal').value * 1e6, pledged: $('pledged').value === '1', margin: +$('margin').value / 100,
            price: +$('price').value || 0, rule: 'closes', empty: $('empty').value,
            cap: +$('cap').value, floor: Math.max(0, +$('floor').value || 0), claim: +$('claim').value / 100, split: +$('split').value / 100, adopt: +$('adopt').value / 100, sybil: +$('sybil').value / 100 };
 }
@@ -291,7 +293,7 @@ function actionsOf(w, rule) {
 function evalWindow(w, c) {
   const acts = actionsOf(w, c.rule), pow = D.power[w.e];
   let pool = 0;
-  for (let e = w.s; e <= w.e; e++) { const ep = EP.get(e); if (ep) pool += c.model === '2' ? c.withdraw / EPY : epochYield(ep, c.S, c.pledged, c.margin).net; }
+  for (let e = w.s; e <= w.e; e++) { const ep = EP.get(e); if (ep) pool += c.model === '2' ? c.withdraw / EPY : epochYield(ep, c.S, c.pledged, c.margin, c.ops / EPY).net; }
   const cnt = new Map(), ccCnt = new Map();
   for (const a of acts) {
     for (const [i,, ve] of a.votes) if (ve <= w.e) cnt.set(i, (cnt.get(i) || 0) + 1);
@@ -405,14 +407,15 @@ function render() {
   const res = windows.map(w => evalWindow(w, c));
 
   // funding
-  const yl = epochYield(latest, c.S, c.pledged, c.margin), year = hist.slice(-EPY);
+  const yl = epochYield(latest, c.S, c.pledged, c.margin, c.ops / EPY), year = hist.slice(-EPY);
   const m2 = c.model === '2';
   document.querySelectorAll('.m1').forEach(el => el.style.display = m2 ? 'none' : '');
   document.querySelectorAll('.m2').forEach(el => el.style.display = m2 ? '' : 'none');
+  $('margin').closest('.ctl').style.display = m2 || c.pledged ? 'none' : '';
   $('fundTitle').textContent = m2 ? 'How much would be taken from the treasury?' : 'How much would the staked ada earn?';
   document.querySelectorAll('.mcard').forEach(b => b.classList.toggle('on', b.dataset.m === c.model));
-  const stakeNet = year.reduce((s, e) => s + epochYield(e, c.S, c.pledged, c.margin).net, 0) * EPY / year.length;
-  const stakeGross = year.reduce((s, e) => s + epochYield(e, c.S, c.pledged, c.margin).gross, 0) * EPY / year.length;
+  const stakeNet = year.reduce((s, e) => s + epochYield(e, c.S, c.pledged, c.margin, c.ops / EPY).net, 0) * EPY / year.length;
+  const stakeGross = year.reduce((s, e) => s + epochYield(e, c.S, c.pledged, c.margin, c.ops / EPY).gross, 0) * EPY / year.length;
   const annual = m2 ? c.withdraw : stakeNet, annualGross = m2 ? c.withdraw : stakeGross;
   const tIncome = year.reduce((s, e) => s + (P.rho * e.reserves * Math.min(1, e.blocks / 21600) + e.fees) * P.tau, 0) * EPY / year.length;
   const equivPrincipal = stakeNet > 0 ? c.withdraw / (stakeNet / c.S) : 0;
@@ -427,12 +430,13 @@ function render() {
     ['Pool per window', ada(annual / WPY), '3 epochs, about 15 days'],
     ['DRep share per window', ada(drepWin), ada(drepYr) + ' / ' + usd(drepYr * c.price) + ' a year'],
     ['Committee seat per window', ada(ccWin), ada(ccYr) + ' / ' + usd(ccYr * c.price) + ' a year'],
+    ['Operating costs covered', ada(c.ops) + ' / yr', 'about ' + usd(c.ops * c.price) + (m2 ? ', added to the yearly request' : ', taken from the staking rewards first')],
     m2 ? ['Staking equivalent', ada(equivPrincipal), 'principal Model 1 would lock for the same budget']
        : ['Blocks per epoch', yl.blocks.toFixed(0), '±' + pct(1 / Math.sqrt(yl.blocks), 0) + ' luck swing each epoch'],
   ]);
-  lineChart($('yieldChart'), hist.map(e => ({ label: e.e, y: epochYield(e, c.S, c.pledged, c.margin).net, e })),
+  lineChart($('yieldChart'), hist.map(e => ({ label: e.e, y: epochYield(e, c.S, c.pledged, c.margin, c.ops / EPY).net, e })),
     p => `<b>Epoch ${p.e.e}</b><br>Net yield ${ada(p.y)}<br>Reserves ${ada(p.e.reserves)}<br>Fees ${ada(p.e.fees)} · ${int(p.e.blocks)} blocks`);
-  const first = epochYield(hist[0], c.S, c.pledged, c.margin).net;
+  const first = epochYield(hist[0], c.S, c.pledged, c.margin, c.ops / EPY).net;
   $('fundNote').innerHTML = m2 ? `<b>The cost is explicit.</b> ${ada(annual)} leaves the treasury each year, about ${pct(annual / tIncome, 1)} of the treasury's roughly ${ada(tIncome)} annual income from monetary expansion and fees. Nothing is locked up and no pool is run. The pool per window is fixed in ada, so it does not decay with the reserve or swing with block luck, but the programme only continues while each renewal passes a DRep vote and fits the Net Change Limit.` : `<b>The yield is not new money.</b> Staking rewards are drawn from the reserve (${ada(latest.reserves)} left). Rewards that no pool earns flow back to the reserve, so staking ${ada(c.S)} of idle treasury ada pulls about ${ada(annualGross)} a year out of the reserve that would otherwise have stayed there. The yield also decays: the same principal earned ${ada(first)} an epoch at epoch ${hist[0].e} and ${ada(yl.net)} now, because the reserve shrinks ${pct(P.rho, 1)} every epoch.`;
 
   // backtest
@@ -444,17 +448,18 @@ function render() {
   const yrs = []; let carry = 0;
   res.forEach(r => { const k = Math.floor((r.w.s - windows[0].s) / EPY); const y = yrs[k] || (yrs[k] = { s: r.w.s, e: r.w.e, budget: 0, paid: 0, n: 0 }); y.e = r.w.e; y.budget += r.pool; y.paid += r.out; y.n += r.n; });
   yrs.forEach((y, i) => { y.open = i === yrs.length - 1 && y.e - y.s + 1 < EPY - 6;   // the current, unfinished funding year
-    y.full = y.open && m2 ? c.withdraw : y.budget; y.carryIn = carry; y.request = Math.max(0, y.full - carry);
-    y.unpaid = m2 ? y.carryIn + y.request - y.paid : y.budget - y.paid; carry = y.unpaid; });
+    y.full = y.open && m2 ? c.withdraw : y.budget; y.carryIn = carry; y.ops = c.ops * (y.open ? 1 : (y.e - y.s + 1) / EPY);
+    y.request = Math.max(0, y.full - carry) + (m2 ? y.ops : 0);
+    y.unpaid = m2 ? y.carryIn + y.request - y.ops - y.paid : y.budget - y.paid; carry = y.unpaid; });
   const cur = yrs[yrs.length - 1].open ? yrs[yrs.length - 1] : null, done = yrs.filter(y => !y.open);
   const settled = done.reduce((s, y) => s + (y.budget - y.paid), 0), requested = yrs.reduce((s, y) => s + y.request, 0);
   const yrLabel = (y, i) => `Year ${i + 1} · epochs ${y.s}–${y.open ? y.s + EPY - 1 : y.e}${y.open ? ` <span class="pill">in progress, at ${y.e}</span>` : ''}`;
   if (!m2) {
-    $('years').innerHTML = `<table><tr><th>Funding year</th><th class="n">Yield</th><th class="n">Paid out</th><th class="n">Returned to treasury</th></tr>` + yrs.map((y, i) => `<tr><td>${yrLabel(y, i)}</td><td class="n">${ada(y.budget)}${y.open ? ' so far' : ''}</td><td class="n">${ada(y.paid)}${y.open ? ' so far' : ''}</td><td class="n">${y.open ? `<span class="muted">at year end · ${ada(y.unpaid)} held</span>` : ada(y.unpaid)}</td></tr>`).join('') + '</table>';
-    $('yearsNote').innerHTML = `There is no yearly request to deduct from, so unpaid shares go back to the treasury when a funding year ends: <b>${ada(settled)}</b> from the ${done.length} completed year${done.length === 1 ? '' : 's'}.${cur ? ` The current year is still running, so its ${ada(cur.unpaid)} of unpaid shares stays in the programme until the year closes.` : ''} The principal stays staked throughout.`;
+    $('years').innerHTML = `<table><tr><th>Funding year</th><th class="n">Operating costs</th><th class="n">Yield left for rewards</th><th class="n">Paid out</th><th class="n">Returned to treasury</th></tr>` + yrs.map((y, i) => `<tr><td>${yrLabel(y, i)}</td><td class="n">${ada(y.open ? c.ops * (y.e - y.s + 1) / EPY : y.ops)}${y.open ? ' so far' : ''}</td><td class="n">${ada(y.budget)}${y.open ? ' so far' : ''}</td><td class="n">${ada(y.paid)}${y.open ? ' so far' : ''}</td><td class="n">${y.open ? `<span class="muted">at year end · ${ada(y.unpaid)} held</span>` : ada(y.unpaid)}</td></tr>`).join('') + '</table>';
+    $('yearsNote').innerHTML = `There is no yearly request to deduct from, so unpaid shares go back to the treasury when a funding year ends: <b>${ada(settled)}</b> from the ${done.length} completed year${done.length === 1 ? '' : 's'}.${cur ? ` The current year is still running, so its ${ada(cur.unpaid)} of unpaid shares stays in the programme until the year closes.` : ''} Operating costs are taken from the staking rewards first, before the reward pot is filled. The principal stays staked throughout.`;
   } else {
-    $('years').innerHTML = `<table><tr><th>Funding year</th><th class="n">Budget</th><th class="n">Unpaid carried in</th><th class="n">Withdrawal requested</th><th class="n">Paid out</th><th class="n">Unpaid at year end</th></tr>` + yrs.map((y, i) => `<tr><td>${yrLabel(y, i)}</td><td class="n">${ada(y.full)}</td><td class="n">${y.carryIn ? '−' + ada(y.carryIn) : '–'}</td><td class="n">${ada(y.request)}</td><td class="n">${ada(y.paid)}${y.open ? ' so far' : ''}</td><td class="n">${y.open ? `<span class="muted">open · ${ada(y.unpaid)} still held</span>` : ada(y.unpaid)}</td></tr>`).join('') + '</table>';
-    $('yearsNote').innerHTML = `${ada(requested)} has been withdrawn across ${yrs.length} funding years, each request reduced by what the previous year left unpaid.${cur ? ` The current year is still running: ${ada(cur.paid)} paid so far, ${ada(cur.unpaid)} held for its remaining windows.` : ''} Whatever is unpaid when ${cur ? 'it' : 'the last year'} closes ${c.renew ? 'is deducted from the next request' : 'returns to the treasury'}, so the treasury's net cost is only what is actually paid out.`;
+    $('years').innerHTML = `<table><tr><th>Funding year</th><th class="n">Reward budget</th><th class="n">Unpaid carried in</th><th class="n">Operating costs</th><th class="n">Withdrawal requested</th><th class="n">Paid out</th><th class="n">Unpaid at year end</th></tr>` + yrs.map((y, i) => `<tr><td>${yrLabel(y, i)}</td><td class="n">${ada(y.full)}</td><td class="n">${y.carryIn ? '−' + ada(y.carryIn) : '–'}</td><td class="n">+${ada(y.ops)}</td><td class="n">${ada(y.request)}</td><td class="n">${ada(y.paid)}${y.open ? ' so far' : ''}</td><td class="n">${y.open ? `<span class="muted">open · ${ada(y.unpaid)} still held</span>` : ada(y.unpaid)}</td></tr>`).join('') + '</table>';
+    $('yearsNote').innerHTML = `${ada(requested)} has been withdrawn across ${yrs.length} funding years, each request being the reward budget, less what the previous year left unpaid, plus that year's operating costs.${cur ? ` The current year is still running: ${ada(cur.paid)} paid so far, ${ada(cur.unpaid)} held for its remaining windows.` : ''} Whatever is unpaid when ${cur ? 'it' : 'the last year'} closes ${c.renew ? 'is deducted from the next request' : 'returns to the treasury'}, so the treasury's net cost is what is actually paid out plus the operating costs.`;
   }
   const ccEarn = new Map(), ccTot = res.reduce((s, r) => s + r.ccOut, 0), unclaimedTot = res.reduce((s, r) => s + r.unclaimed, 0);
   res.forEach(r => { r.ccActive.forEach(i => { const e = ccEarn.get(i) || { on: 0, w: 0, a: 0 }; e.on++; ccEarn.set(i, e); });
@@ -521,12 +526,14 @@ function render() {
     ['Where the money comes from', `<p>Directly from the treasury: <b>${ada(annual)} a year</b>. That is ${pct(annual / latest.treasury, 2)} of the ${ada(latest.treasury)} the treasury holds, and ${pct(annual / tIncome, 1)} of what flows into it each year.</p><p>The cost is out in the open. It sits in the yearly budget beside every other spending request and counts toward the cap on total treasury spending. Staking rewards are not affected.</p>`],
     ['How it compares with Model 1', `<p>To produce the same budget from staking rewards, Model 1 would have to set aside about ${ada(equivPrincipal)}${equivPrincipal > yl.sat ? `, more than a single stake pool can usefully hold (${ada(yl.sat)})` : ''}. This version sets nothing aside.</p><p>The price of that is certainty. Every year DReps must approve the money again, with ${passPct} of voting power in favour. The community can shrink or stop the programme at each renewal, and nobody can rely on it beyond the year already funded.</p>`],
     cardPay, cardHist,
+    ['Paying for the programme to run', `<p>Someone has to operate the claim portal, the payout contract${m2 ? '' : ', the stake pool'} and the audits. The programme covers those costs, up to <b>${ada(c.ops)} a year</b> (about ${usd(c.ops * c.price)}), which is ${pct(annual ? c.ops / annual : 0, 1)} of the reward budget. ${m2 ? 'It is a separate, visible line in each yearly treasury request, on top of the reward budget.' : 'It comes out of the staking rewards first, so the reward pot is what is left. That is separate from the stake pool fee, which is only charged if an outside operator runs the pool.'}</p><p>This is reimbursement, not income. It covers documented costs only, excludes staff time, and anything not spent ${m2 ? 'comes off the next request' : 'goes back to the treasury'} in the same way as unpaid shares.</p>`],
     ['Running it', `<p>There is no stake pool to operate. Each window's pot is a fixed ${ada(pieces)}, known in advance.</p><p>It still needs a smart contract to make the payments and someone responsible for it. Money that nobody earned is taken off the next year's request, or goes back to the treasury if the programme ends. On past behaviour that is ${ada(tot.reserve / res.length * WPY)} a year, so the real cost to the treasury is about ${ada(paidYr)} a year, not ${ada(annual)}.</p>`],
     ['Does Cardano\'s constitution allow it?', `<p>Yes, as an ordinary treasury spending request. Like any other it must fit under the yearly spending cap, set money aside for an independent audit, and name someone responsible for the funds (Article II, Section 7). The constitution says treasury money waiting to be paid out must not be staked, and here it is not.</p><p>Does paying voters create a conflict of interest? The reward is the same whichever way someone votes, so it does not push any decision one way. The exception is the vote that funds the programme itself, where voters decide on their own reward. In this version that vote comes round every year.</p>`],
   ] : [
     ['Where the money comes from', `<p>The staked ada is never spent. The rewards it earns are, and those rewards are newly released ada from Cardano's reserve, the supply not yet in circulation. Rewards that no one earns stay in the reserve, so staking ${ada(c.S)} draws out about <b>${ada(annualGross)} a year</b> that would otherwise have stayed there.</p><p>That is ${pct(annualGross / (latest.reserves * P.rho * EPY), 2)} of all the ada released in a year. Other stakers' rewards are not reduced directly. The cost is spread thinly across every ada holder, and it never appears as a line in the treasury budget.</p>`],
     ['How it compares with Model 2', `<p>Model 2 would pay for the same programme by asking the treasury for ${ada(annual)} a year, with nothing set aside, no stake pool, and a fresh vote each year.</p><p>What staking buys is permanence: one approval, and the payments continue with no further votes. In return, ${ada(c.S)} is tied up, which is ${pct(c.S / latest.treasury, 1)} of the ${ada(latest.treasury)} treasury, and cannot be used for anything else.</p>`],
     cardPay, cardHist,
+    ['Paying for the programme to run', `<p>Someone has to operate the claim portal, the payout contract${m2 ? '' : ', the stake pool'} and the audits. The programme covers those costs, up to <b>${ada(c.ops)} a year</b> (about ${usd(c.ops * c.price)}), which is ${pct(annual ? c.ops / annual : 0, 1)} of the reward budget. ${m2 ? 'It is a separate, visible line in each yearly treasury request, on top of the reward budget.' : 'It comes out of the staking rewards first, so the reward pot is what is left. That is separate from the stake pool fee, which only applies if an outside operator runs the pool.'}</p><p>This is reimbursement, not income. It covers documented costs only, excludes staff time, and anything not spent ${m2 ? 'comes off the next request' : 'goes back to the treasury'} in the same way as unpaid shares.</p>`],
     ['Running the stake pool', `<p>A stake pool earns nothing extra on ada above a fixed size, currently ${ada(yl.sat)}. ${ada(c.S)} is ${pct(satPct, 0)} of that, and would make this one of the largest pools on the network, producing about ${yl.blocks.toFixed(0)} blocks every five days.</p><p>If the programme runs the pool itself it earns the full rate but takes on the technical work. If it uses an existing operator it earns about ${pct(1 - 1 / (1 + P.a0), 0)} less. Either way, everyone's reward depends on that one pool staying online.</p>`],
     ['Does Cardano\'s constitution allow it?', `<p>The constitution says ada taken from the treasury must not be staked while an administrator is holding it before passing it on (Article II, Section 7(6)). In this design the ada is paid in full to a vendor, which holds and stakes it as the final recipient. Read literally, the rule then does not apply. The Constitutional Committee decides whether it accepts that reading.</p><p>Does paying voters create a conflict of interest? The reward is the same whichever way someone votes, so it does not push any decision one way. The exception is the single vote that sets the programme up, which needs ${passPct} of DRep voting power and where voters decide on their own reward.</p>`],
   ]).map(([h, b]) => `<div><h3>${h}</h3>${b}</div>`).join('');
@@ -547,6 +554,7 @@ function render() {
     <li><b>Committee members</b> qualify by voting on every proposal decided in the window. Each gets one ${D.committeeSeats}th of the other <b>${Math.round((1 - c.split) * 100)}%</b>.</li>
     <li>How someone votes never matters. Yes, No and Abstain count the same.</li>
     <li><b>Nothing is paid automatically.</b> Once eligible, a DRep or committee member must claim their share through a claim portal, proving control of their governance key, within ${CLAIM_EPOCHS} epochs (about ${CLAIM_EPOCHS * 5} days) of the window closing. An unclaimed share is treated like one nobody qualified for.</li>
+    <li><b>Running costs are covered, nothing more.</b> The organisation running the programme is reimbursed up to ${ada(c.ops)} a year for what it costs to operate, not counting staff time. ${m2 ? 'That amount is listed separately in the yearly treasury request.' : 'It is taken from the staking rewards before the reward pot is filled.'} It is not a fee or an income, and any part not spent is treated like unpaid shares.</li>
     <li>Shares nobody qualified for ${m2 ? 'reduce the next year\'s request, or return to the treasury if the programme ends' : 'return to the treasury at the end of each funding year'}.</li>`;
 }
 
