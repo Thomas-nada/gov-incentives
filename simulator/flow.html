@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Governance Rewards · Follow the ada</title>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,.10);
+  --s1:#2a78d6; --s2:#eb6834; --s1soft:#cde2fb;
+  --good:#006300; --crit:#d03b3b; --goodbg:#e9f5e9; --critbg:#fdeceb;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --page:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,.10);
+  --s1:#3987e5; --s2:#d95926; --s1soft:#0d366b;
+  --good:#0ca30c; --crit:#e66767; --goodbg:#0f2410; --critbg:#2b1514;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:28px 16px 80px}
+h1{font-size:34px;line-height:1.15;margin:0 0 10px;letter-spacing:-.02em}
+h2{font-size:22px;margin:0 0 6px;letter-spacing:-.01em}
+h3{font-size:15px;margin:0 0 6px}
+p{margin:0 0 10px;color:var(--ink2)}
+a{color:var(--s1)}
+.lede{max-width:720px;font-size:17px}
+.tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);border:1px solid var(--border);border-radius:99px;padding:2px 10px;margin-bottom:12px}
+section{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;margin-top:20px}
+button{font:inherit;font-size:13px;padding:6px 13px;border-radius:7px;border:1px solid var(--axis);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink2)}
+button.primary{background:var(--s1);border-color:var(--s1);color:#fff;font-weight:600}
+button:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+
+.seg{display:inline-flex;border:1px solid var(--axis);border-radius:9px;overflow:hidden;margin:8px 0 0;flex-wrap:wrap}
+.seg button{border:0;border-radius:0;padding:8px 14px;background:transparent;color:var(--ink2);text-align:left}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--page);font-weight:600}
+
+.how{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px}
+.how li{display:flex;gap:10px;border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--surface);min-width:0;transition:border-color .2s,box-shadow .2s}
+.how li>b{flex:none;width:24px;height:24px;border-radius:50%;background:var(--grid);color:var(--ink);font-size:13px;display:grid;place-items:center}
+.how li.on{border-color:var(--s1);box-shadow:inset 0 0 0 1px var(--s1)}
+.how li.on>b{background:var(--s1);color:#fff}
+.how h3{font-size:14px;margin:1px 0 3px}
+.how p{font-size:13px;margin:0;line-height:1.4}
+.words{margin:14px 0 6px;font-size:13.5px}
+.words summary{cursor:pointer;color:var(--s1);font-weight:600}
+.words dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:10px 0 0;max-width:760px}
+.words dt{font-weight:650}
+.words dd{margin:0;color:var(--ink2)}
+.seglab{font-size:13px;font-weight:650;margin:14px 0 0}
+/* caption */
+.capbar{display:flex;gap:18px;align-items:flex-start;min-height:74px;margin-bottom:14px}
+.clock{flex:none;width:150px}
+.clock .e{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.2}
+.clock .w{font-size:12px;color:var(--muted)}
+.pips{display:flex;gap:4px;margin:6px 0 4px}
+.pips i{width:26px;height:5px;border-radius:3px;background:var(--grid)}
+.pips i.on{background:var(--s1)}
+.cap b{display:block;font-size:17px;font-weight:650;line-height:1.3}
+.cap span{display:block;color:var(--ink2);font-size:14px;margin-top:3px}
+
+/* stage */
+.stage{position:relative;display:grid;grid-template-columns:.95fr 1.05fr 1.2fr 1.7fr;gap:46px;align-items:center;padding:6px 0 58px}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.node{position:relative;background:var(--page);border:1px solid var(--border);border-radius:12px;padding:14px;min-width:0}
+.node.pulse{animation:pulse .7s ease-out}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--s1)}100%{box-shadow:0 0 0 14px transparent}}
+.node .k{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.node .k svg{width:16px;height:16px;flex:none;stroke:var(--ink2);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.node .v{font-size:24px;font-weight:650;margin:6px 0 2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.node .s{font-size:12.5px;color:var(--ink2);line-height:1.4}
+.node .x{font-size:12.5px;margin-top:8px;padding-top:8px;border-top:1px solid var(--grid);color:var(--ink2);font-variant-numeric:tabular-nums}
+.node .x b{color:var(--ink);font-weight:650}
+.portal{margin-top:10px;border:1px solid var(--axis);border-radius:9px;padding:9px 10px;background:var(--surface)}
+.portal.flash{border-color:var(--s1)}
+.portal .pt{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:650}
+.portal .pt em{font-style:normal;font-weight:500;color:var(--muted)}
+.portal .ps{font-size:12px;color:var(--ink2);margin-top:2px;font-variant-numeric:tabular-nums}
+.dots{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin:8px 0 4px}
+.d{aspect-ratio:1;border-radius:50%;background:var(--grid)}
+.d.el{background:transparent;box-shadow:inset 0 0 0 2px var(--s1)}
+.d.pd{background:var(--s1);box-shadow:none}
+.d.vote{animation:blip .45s}
+@keyframes blip{50%{background:var(--ink2)}}
+.seats{display:flex;gap:6px;margin:8px 0 4px}
+.seats .d{width:18px;flex:none}
+.sub{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--ink2);margin-top:10px;font-variant-numeric:tabular-nums}
+.sub b{color:var(--ink);font-weight:650}
+.legend{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin:2px 0 14px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.legend .l1{background:var(--grid)} .legend .l2{box-shadow:inset 0 0 0 2px var(--s1)} .legend .l3{background:var(--s1)}
+.legend .l4{width:18px;height:0;border-radius:0;border-top:2px dashed var(--axis);vertical-align:3px}
+
+.bar{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--grid)}
+.bar .sp{display:inline-flex;border:1px solid var(--axis);border-radius:7px;overflow:hidden}
+.bar .sp button{border:0;border-radius:0;padding:6px 10px}
+.bar .sp button[aria-pressed=true]{background:var(--ink);color:var(--page)}
+.bar label{font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:8px;margin-left:auto}
+.bar input[type=range]{accent-color:var(--s1);width:130px}
+.bar output{font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;min-width:38px}
+.striplab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+#strip{display:flex;gap:2px;align-items:flex-end;height:48px}
+#strip button{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;display:flex;align-items:flex-end;border-radius:0}
+#strip button i{display:block;width:100%;border-radius:3px 3px 0 0;background:var(--s1soft)}
+#strip button.past i{background:var(--s1)}
+#strip button.cur i{background:var(--s1);outline:2px solid var(--ink);outline-offset:1px}
+#strip button:hover i{background:var(--ink2)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin-top:16px}
+.tile{border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--page);min-width:0}
+.tile .l{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.tile .v{font-size:22px;font-weight:650;margin-top:2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tile .s{font-size:12px;color:var(--ink2)}
+.fine{font-size:12.5px;color:var(--muted);margin:14px 0 0}
+
+/* claim portal mock-up */
+.demo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:28px;align-items:start;margin-top:14px}
+.who{display:grid;gap:8px;margin-top:12px}
+.who button{text-align:left;padding:10px 12px;border-radius:9px}
+.who button b{display:block;font-size:14px}
+.who button span{font-size:12.5px;color:var(--ink2)}
+.who button[aria-pressed=true]{border-color:var(--s1);box-shadow:inset 0 0 0 1px var(--s1)}
+.device{border:1px solid var(--axis);border-radius:16px;background:var(--page);overflow:hidden}
+.device header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--grid);font-size:13px;font-weight:650}
+.chip{font-size:11.5px;font-weight:600;border:1px solid var(--axis);border-radius:99px;padding:2px 9px;color:var(--ink2);white-space:nowrap}
+.chip.on{border-color:var(--good);color:var(--good)}
+.steps{display:flex;gap:4px;padding:12px 14px 0}
+.steps i{flex:1;height:4px;border-radius:2px;background:var(--grid)}
+.steps i.on{background:var(--s1)}
+.screen{padding:14px;min-height:292px;display:flex;flex-direction:column;gap:10px}
+.screen h3{font-size:17px;margin:0}
+.screen p{font-size:13.5px;margin:0}
+.screen .grow{flex:1}
+.screen button{padding:10px 14px;font-size:14px;width:100%}
+.props{list-style:none;margin:0;padding:0;font-size:13px;border:1px solid var(--grid);border-radius:9px}
+.props li{padding:7px 10px;border-bottom:1px solid var(--grid);display:flex;gap:8px;align-items:baseline}
+.props li:last-child{border-bottom:0}
+.props small{flex:none;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;width:62px}
+.checks{list-style:none;margin:0;padding:0;font-size:13.5px}
+.checks li{display:flex;gap:9px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--grid);opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s}
+.checks li.in{opacity:1;transform:none}
+.checks li span{flex:1}
+.checks li em{font-style:normal;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.mk{flex:none;width:18px;font-weight:700;text-align:center}
+.mk.y{color:var(--good)} .mk.n{color:var(--crit)} .mk.s{color:var(--muted)}
+.amount{border-radius:10px;padding:12px 14px;background:var(--goodbg)}
+.amount.no{background:var(--critbg)}
+.amount b{display:block;font-size:26px;font-weight:650;line-height:1.2;color:var(--ink)}
+.amount span{font-size:13px;color:var(--ink2)}
+.spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--grid);border-top-color:var(--s1);animation:spin .8s linear infinite;margin:18px auto 6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted);word-break:break-all}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px;margin-top:14px}
+.why>div{border:1px solid var(--border);border-radius:10px;padding:14px 16px;background:var(--page)}
+.why p{font-size:13.5px;margin:0}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.cta a{display:inline-block;text-decoration:none;font-weight:600;font-size:14px;padding:9px 16px;border-radius:8px;border:1px solid var(--axis);color:var(--ink)}
+.cta a.primary{background:var(--s1);border-color:var(--s1);color:#fff}
+
+@media(max-width:900px){
+  h1{font-size:28px}
+  .stage{grid-template-columns:1fr;gap:34px;padding:4px 30px 4px 0}
+  .capbar{flex-direction:column;gap:8px;min-height:150px}
+  .clock{width:auto}
+  .demo{grid-template-columns:1fr}
+  .bar label{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){.node.pulse,.d.vote{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 14px;font-size:13.5px"><a href="./">← Back to the simulator</a></p>
+  <span class="tag">Animated walkthrough · real mainnet data</span>
+  <h1>A small reward for every representative who votes on everything</h1>
+  <p class="lede">Cardano is governed by its community. Representatives vote on every proposal: how to spend the shared treasury, which rules to change. They do it unpaid, and most of them miss votes.</p>
+  <p class="lede"><b style="color:var(--ink)">The idea:</b> set money aside, and let every representative who voted on <em>every</em> proposal collect the same small reward. Below you can watch how that would have played out over one real year.</p>
+  <ol class="how" id="how">
+    <li><b>1</b><div><h3>Money is set aside</h3><p id="how1"></p></div></li>
+    <li><b>2</b><div><h3 id="how2t"></h3><p id="how2"></p></div></li>
+    <li><b>3</b><div><h3>Representatives vote</h3><p>Every 15 days there is a check: who voted on every proposal that finished?</p></div></li>
+    <li><b>4</b><div><h3>They collect an equal share</h3><p>Everyone who did can claim the same amount. Nobody is paid automatically.</p></div></li>
+    <li><b>5</b><div><h3>The rest goes back</h3><p>Money that nobody earned or claimed returns to the treasury.</p></div></li>
+  </ol>
+  <details class="words">
+    <summary>New to Cardano? Six words explained</summary>
+    <dl>
+      <dt>ada (₳)</dt><dd>Cardano's currency.</dd>
+      <dt>Treasury</dt><dd>A shared fund owned by the whole community. Spending from it needs a vote.</dd>
+      <dt>DRep</dt><dd>A representative. People who hold ada can hand their voting power to a DRep, who votes for them.</dd>
+      <dt>Committee</dt><dd>The Constitutional Committee: seven seats that check each proposal against Cardano's constitution.</dd>
+      <dt>Staking</dt><dd>Putting ada in a stake pool to help run the network. It earns rewards every 5 days, a bit like interest, and the ada itself is never spent.</dd>
+      <dt>Epoch</dt><dd>Cardano's 5-day clock tick. Three of them make one 15-day round here.</dd>
+    </dl>
+  </details>
+  <p class="seglab">Two ways to fund it. Pick one:</p>
+  <div class="seg" id="modelSeg" role="group" aria-label="Funding model">
+    <button data-m="1" aria-pressed="true">Stake 75M ₳ and pay out what it earns</button>
+    <button data-m="2" aria-pressed="false">Take 2M ₳ from the treasury each year</button>
+  </div>
+
+  <section>
+    <div class="capbar">
+      <div class="clock">
+        <div class="e" id="clkE">Epoch –</div>
+        <div class="pips" id="pips"><i></i><i></i><i></i></div>
+        <div class="w" id="clkW">&nbsp;</div>
+      </div>
+      <div class="cap" aria-live="polite"><b id="capT"></b><span id="capS"></span></div>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="fx" aria-hidden="true"></canvas>
+
+      <div class="node" id="nTreasury">
+        <div class="k"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg>Cardano treasury</div>
+        <div class="v" id="vTreasury">1.43B ₳</div>
+        <div class="s" id="sTreasury"></div>
+        <div class="x" id="xTreasury" hidden>Returned this year <b id="vReturned"></b></div>
+      </div>
+
+      <div class="node" id="nPool">
+        <div class="k"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><span id="kPool"></span></div>
+        <div class="v" id="vPool">0 ₳</div>
+        <div class="s" id="sPool"></div>
+        <div class="x" id="xPool">&nbsp;</div>
+      </div>
+
+      <div class="node" id="nWallet">
+        <div class="k"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h13v4M3 7v10a2 2 0 002 2h15a1 1 0 001-1V10a1 1 0 00-1-1H5a2 2 0 01-2-2zM16.5 14h.01"/></svg>Claim wallet</div>
+        <div class="v" id="vWallet">0 ₳</div>
+        <div class="s">Pays out only when the portal approves a claim. What is left at year end goes back.</div>
+        <div class="portal" id="nPortal">
+          <div class="pt">Claim portal <em id="pState">closed</em></div>
+          <div class="ps" id="pCount">No claims yet</div>
+        </div>
+      </div>
+
+      <div class="node" id="nReps">
+        <div class="k"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3.2 3.2 0 010 5.6M17.5 14.3c2.1.8 3.5 2.9 3.5 5.7"/></svg>Representatives</div>
+        <div class="s" style="margin-top:6px">Each dot is one representative. It lights up when they voted on everything, and fills when they have collected.</div>
+        <div class="sub"><span>200 DRep places</span><span><b id="cEl">0</b> can claim · <b id="cPd">0</b> claimed</span></div>
+        <div class="dots" id="dots"></div>
+        <div class="sub"><span>7 committee seats</span><span><b id="cElC">0</b> can claim · <b id="cPdC">0</b> claimed</span></div>
+        <div class="seats" id="seats"></div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><i class="l1"></i>Missed a vote, or place not filled</span>
+      <span><i class="l2"></i>Voted on everything, can claim</span>
+      <span><i class="l3"></i>Claimed and paid</span>
+      <span><i class="l4"></i>Return path to the treasury</span>
+    </div>
+
+    <div class="bar">
+      <button class="primary" id="btnPlay">Start</button>
+      <button id="btnRestart">Restart</button>
+      <span class="sp" role="group" aria-label="Speed">
+        <button data-sp=".45" aria-pressed="true">Slow</button><button data-sp="1" aria-pressed="false">Normal</button><button data-sp="2.5" aria-pressed="false">Fast</button>
+      </span>
+      <label>Share of eligible who claim <input type="range" id="rate" min="50" max="100" step="5" value="90"> <output id="oRate">90%</output></label>
+    </div>
+    <div id="strip" aria-label="Windows in this year. Select one to jump to it."></div>
+    <div class="striplab"><span id="stripA"></span><span>Each bar is one 15-day round. Taller means more DReps voted on everything. Click to jump.</span><span id="stripB"></span></div>
+
+    <div class="tiles">
+      <div class="tile"><div class="l" id="t1l"></div><div class="v" id="t1v">0 ₳</div><div class="s" id="t1s"></div></div>
+      <div class="tile"><div class="l">Put in the claim wallet</div><div class="v" id="t2v">0 ₳</div><div class="s" id="t2s"></div></div>
+      <div class="tile"><div class="l">Claimed by representatives</div><div class="v" id="t3v">0 ₳</div><div class="s">Paid only on request</div></div>
+      <div class="tile"><div class="l" id="t4l">Going back to the treasury</div><div class="v" id="t4v">0 ₳</div><div class="s">Not earned, or earned and never claimed</div></div>
+    </div>
+    <p class="fine">Proposal counts, who voted and staking rewards are taken from Cardano mainnet, epochs <span id="fineA"></span>, using the simulator's default settings (top 200 DReps, 100,000 ₳ minimum, 94% to DReps and 6% to the committee, windows without proposals pay nobody, 50,000 ₳ a year for running costs). The programme does not exist yet, so the claims are simulated: the slider sets how many of those eligible claim, and which dots claim is random. Claims are shown right after each window; in the design they stay open for 20 days.</p>
+  </section>
+
+  <section>
+    <h2>Try the claim portal</h2>
+    <p style="max-width:720px">Nothing is paid out automatically. After each 15-day window, a representative opens the portal, connects a wallet and asks for their share. Pick an example and walk through it.</p>
+    <div class="demo">
+      <div>
+        <h3>Who are you?</h3>
+        <div class="who" id="who"></div>
+        <p class="fine">This is a mock-up. No wallet is connected and nothing is sent. The window, its three proposals and the number of DReps who qualified are real; the four examples are made up.</p>
+      </div>
+      <div class="device">
+        <header><span>Governance Rewards · Claim portal</span><span class="chip" id="chip">Not connected</span></header>
+        <div class="steps" id="steps"><i></i><i></i><i></i><i></i></div>
+        <div class="screen" id="screen"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What you just watched</h2>
+    <div class="why">
+      <div><h3>Paid for taking part</h3><p>A DRep with 16M ₳ of voting power and one with 396M ₳ claim exactly the same amount. Yes, No and Abstain all count. What earns a share is voting on every proposal.</p></div>
+      <div><h3 id="whyFundT"></h3><p id="whyFundP"></p></div>
+      <div><h3>Nothing moves unless it is claimed</h3><p>The claim wallet never pushes money out. Each representative has to come and ask, so a share cannot land with someone who has stopped paying attention.</p></div>
+      <div><h3>What is not earned goes back</h3><p>Empty places, quiet windows and unclaimed shares all end up back in the treasury. The programme only costs what participation it actually bought.</p></div>
+    </div>
+    <div class="cta">
+      <a class="primary" href="./">Change the numbers in the full simulator</a>
+      <a href="../">About the idea</a>
+    </div>
+  </section>
+</main>
+
+<script>
+// One row per 15-day window, exported from the simulator at its default settings:
+// [first epoch, proposals DReps could vote on, proposals the committee could vote on,
+//  DReps who qualified (max 200), committee members who qualified, Model 1 staking rewards for the window in ada]
+const ROWS = [[599,1,0,154,0,90256],[602,3,3,153,7,90352],[605,3,2,136,4,89792],[608,1,1,140,4,87332],[611,4,4,125,4,87454],[614,0,0,0,0,87878],[617,2,2,110,5,86300],[620,2,2,121,6,86931],[623,3,3,139,7,85857],[626,1,1,180,7,85387],[629,1,1,167,6,83745],[632,15,15,96,5,84645],[635,7,7,92,4,83339],[638,3,3,119,5,83805],[641,12,12,74,3,83181],[644,15,15,92,6,80916],[647,2,2,113,4,81374],[650,3,2,107,4,81088],[653,2,2,108,6,80976],[656,0,0,0,0,80238],[659,2,2,108,5,80328],[662,1,1,113,2,79534],[665,1,1,118,3,79425],[668,3,3,78,3,78533]];
+const YEAR = ROWS.map(r => ({ s: r[0], n: r[1], nC: r[2], paid: r[3], cc: r[4], m1: r[5] }));
+const CAP = 200, SEATS = 7, SPLIT = .94, WITHDRAW = 2e6, EPY = 73, PRINCIPAL = 75e6;
+const $ = id => document.getElementById(id);
+const int = n => Math.round(n).toLocaleString('en-US');
+const ada = n => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'M' : int(n)) + ' ₳';
+const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+
+let model = '1', speed = .45, playing = false, done = false, run = 0, cur = 0;
+const T = { source: 0, wallet: 0, earned: 0, claimed: 0, back: 0 };
+const poolOf = w => model === '1' ? w.m1 : WITHDRAW / EPY * 3;
+const shares = w => { const p = poolOf(w); return { p, d: p * SPLIT / CAP, c: p * (1 - SPLIT) / SEATS }; };
+const rate = () => +$('rate').value / 100;
+
+// ── build static pieces ──────────────────────────────────────────────────────
+const stage = $('stage'), nT = $('nTreasury'), nP = $('nPool'), nW = $('nWallet'), nPortal = $('nPortal');
+const dots = [], seats = [];
+for (let i = 0; i < CAP; i++) { const d = document.createElement('i'); d.className = 'd'; $('dots').appendChild(d); dots.push(d); }
+for (let i = 0; i < SEATS; i++) { const d = document.createElement('i'); d.className = 'd'; $('seats').appendChild(d); seats.push(d); }
+const stripBtns = YEAR.map((w, i) => {
+  const b = document.createElement('button'), bar = document.createElement('i');
+  bar.style.height = Math.max(3, w.paid / CAP * 44) + 'px';
+  b.title = `Epochs ${w.s}–${w.s + 2}: ${pl(Math.max(w.n, w.nC), 'proposal')} finished, ${w.paid} DReps and ${w.cc} committee members qualified`;
+  b.setAttribute('aria-label', b.title); b.appendChild(bar); b.onclick = () => start(i); $('strip').appendChild(b); return b;
+});
+$('stripA').textContent = 'Epoch ' + YEAR[0].s; $('stripB').textContent = 'Epoch ' + (YEAR[YEAR.length - 1].s + 2);
+$('fineA').textContent = YEAR[0].s + '–' + (YEAR[YEAR.length - 1].s + 2);
+
+function modelText() {
+  const m1 = model === '1';
+  $('how1').textContent = m1 ? 'The treasury puts 75M ₳ into a stake pool. That money is never spent.' : 'The treasury pays out 2M ₳ for the year, after a community vote.';
+  $('how2t').textContent = m1 ? 'It earns rewards' : 'It is released bit by bit';
+  $('how2').textContent = m1 ? 'Every 5 days the pool earns staking rewards. They go into a claim wallet.' : 'Every 5 days a slice of the budget goes into a claim wallet.';
+  $('kPool').textContent = m1 ? 'Programme stake pool' : 'Programme wallet';
+  $('sPool').textContent = m1 ? 'Staked and never spent. Only the staking rewards are paid out.' : 'One treasury withdrawal for the year, released a little every epoch.';
+  $('sTreasury').textContent = m1 ? 'Pays 75M ₳ once. Gets back whatever is not earned.' : 'Pays 2M ₳ for the year. Gets back whatever is not earned.';
+  $('t1l').textContent = m1 ? 'Staked, never spent' : 'Left of this year\'s budget';
+  $('t1s').textContent = m1 ? 'Still there at the end of the year' : 'Released epoch by epoch';
+  $('t2s').textContent = m1 ? 'Staking rewards, withdrawn every epoch' : 'Set aside every epoch';
+  $('whyFundT').textContent = m1 ? 'The 75M ₳ is never spent' : 'A fixed, known cost';
+  $('whyFundP').textContent = m1
+    ? 'The principal sits in a stake pool for as long as the programme runs. Rewards come from what it earns, about 80,000 ₳ every 15 days at today\'s rates.'
+    : 'One treasury withdrawal of 2M ₳ a year, voted on by the same DReps and committee. What is left over is taken off the next request, or returned.';
+  for (const b of $('modelSeg').children) b.setAttribute('aria-pressed', b.dataset.m === model);
+}
+
+// ── geometry (cards are HTML; coins are drawn on a canvas laid over them) ────
+const cv = $('fx'), ctx = cv.getContext('2d');
+let rc = new Map(), col = {};
+function R(el) { let r = rc.get(el); if (!r) { const a = el.getBoundingClientRect(), s = stage.getBoundingClientRect(); r = { x: a.left - s.left, y: a.top - s.top, w: a.width, h: a.height }; rc.set(el, r); } return r; }
+const vertical = () => R(nP).y > R(nT).y + R(nT).h - 2;
+const ctr = el => { const r = R(el); return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
+function out(el) { const r = R(el); return vertical() ? { x: r.x + r.w / 2, y: r.y + r.h } : { x: r.x + r.w, y: r.y + r.h / 2 }; }
+function inn(el) { const r = R(el); return vertical() ? { x: r.x + r.w / 2, y: r.y } : { x: r.x, y: r.y + r.h / 2 }; }
+const link = (a, b) => () => [out(a), inn(b)];
+const lane = () => {
+  const w = R(nW), t = R(nT), s = R(stage);
+  if (vertical()) { const x = s.w - 13, y = t.y + t.h / 2; return [{ x: w.x + w.w, y: w.y + w.h / 2 }, { x, y: w.y + w.h / 2 }, { x, y }, { x: t.x + t.w, y }]; }
+  const y = s.h - 22; return [{ x: w.x + w.w / 2, y: w.y + w.h }, { x: w.x + w.w / 2, y }, { x: t.x + t.w / 2, y }, { x: t.x + t.w / 2, y: t.y + t.h }];
+};
+function along(pts, u) {
+  let tot = 0; const seg = [];
+  for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); seg.push(l); tot += l; }
+  let d = u * tot;
+  for (let i = 0; i < seg.length; i++) { if (d <= seg[i] || i === seg.length - 1) { const k = seg[i] ? d / seg[i] : 0; return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * k, y: pts[i].y + (pts[i + 1].y - pts[i].y) * k }; } d -= seg[i]; }
+  return pts[0];
+}
+function resize() {
+  rc = new Map(); const s = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(s.width * dpr); cv.height = Math.round(s.height * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cs = getComputedStyle(document.documentElement), g = k => cs.getPropertyValue(k).trim();
+  col = { coin: g('--s1'), ring: g('--surface'), line: g('--axis'), req: g('--ink2') };
+}
+new ResizeObserver(resize).observe(stage);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', resize);
+
+// ── particles ────────────────────────────────────────────────────────────────
+let parts = [];
+function coin(path, dur, o = {}) { parts.push({ path, dur, t: -(o.delay || 0) / dur, kind: o.kind || 'coin', jx: o.j ? (Math.random() - .5) * o.j : 0, jy: o.j ? (Math.random() - .5) * o.j : 0, done: o.done }); }
+function burst(path, n, dur, spread = 16) { for (let i = 0; i < n; i++) coin(path, dur, { delay: i * dur / n * .6, j: spread }); }
+function drawLine(pts) {
+  ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const p of pts.slice(1)) ctx.lineTo(p.x, p.y); ctx.stroke();
+  const a = pts[pts.length - 2], b = pts[pts.length - 1], an = Math.atan2(b.y - a.y, b.x - a.x);
+  ctx.save(); ctx.setLineDash([]); ctx.translate(b.x, b.y); ctx.rotate(an);
+  ctx.beginPath(); ctx.moveTo(-7, -4); ctx.lineTo(0, 0); ctx.lineTo(-7, 4); ctx.stroke(); ctx.restore();
+}
+const LINKS = [link(nT, nP), link(nP, nW), link(nW, $('nReps')), lane];
+const shown = { source: 0, wallet: 0, earned: 0, claimed: 0, back: 0 };
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(250, now - lastT); lastT = now;
+  if (!cv.width) resize();
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]);
+  for (const l of LINKS) drawLine(l());
+  ctx.setLineDash([]);
+  const keep = [];
+  for (const p of parts) {
+    if (playing || done) p.t += dt * speed / p.dur;
+    if (p.t >= 1) { p.done && p.done(); continue; }
+    keep.push(p);
+    if (p.t < 0) continue;
+    const u = p.t * p.t * (3 - 2 * p.t), q = along(p.path(), u), b = Math.sin(Math.PI * u);
+    const x = q.x + p.jx * b, y = q.y + p.jy * b;
+    ctx.beginPath();
+    if (p.kind === 'req') { ctx.arc(x, y, 3, 0, 7); ctx.strokeStyle = col.req; ctx.lineWidth = 1.5; ctx.stroke(); }
+    else { ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = col.coin; ctx.fill(); ctx.strokeStyle = col.ring; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+  parts = keep;
+  // counters ease toward their targets
+  for (const k in shown) { const d = T[k] - shown[k]; shown[k] = Math.abs(d) < Math.max(.5, T[k] * .004) ? T[k] : shown[k] + d * Math.min(1, dt / 140); }
+  $('vPool').textContent = ada(shown.source); $('t1v').textContent = ada(shown.source);
+  $('vWallet').textContent = ada(shown.wallet); $('t2v').textContent = ada(shown.earned);
+  $('t3v').textContent = ada(shown.claimed); $('t4v').textContent = ada(shown.back);
+  requestAnimationFrame(frame);
+}
+
+// ── the story ────────────────────────────────────────────────────────────────
+const CANCEL = Symbol();
+const sleep = (ms, tok) => new Promise((res, rej) => {
+  let left = ms, last = performance.now();
+  (function tick(now) { if (tok !== run) return rej(CANCEL); if (playing) left -= (now - last) * speed; last = now; left <= 0 ? res() : requestAnimationFrame(tick); })(last);
+});
+const say = (t, s = '') => { $('capT').textContent = t; $('capS').textContent = s; };
+function pulse(el) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function counts() {
+  $('cEl').textContent = dots.filter(d => d.classList.contains('el')).length; $('cPd').textContent = dots.filter(d => d.classList.contains('pd')).length;
+  $('cElC').textContent = seats.filter(d => d.classList.contains('el')).length; $('cPdC').textContent = seats.filter(d => d.classList.contains('pd')).length;
+}
+function clearDots() { for (const d of [...dots, ...seats]) d.className = 'd'; counts(); }
+function setStrip(i) { stripBtns.forEach((b, k) => b.className = k < i ? 'past' : k === i ? 'cur' : ''); }
+function clock(e, w, k, i) {
+  $('clkE').textContent = `Round ${i + 1} of ${YEAR.length}`;
+  $('clkW').textContent = `Day ${k * 5 + 5} of 15 · epoch ${e}`;
+  [...$('pips').children].forEach((p, j) => p.classList.toggle('on', j <= k));
+}
+function setStep(n) { [...$('how').children].forEach((li, j) => li.classList.toggle('on', j === n - 1)); }
+function reset(i) {
+  setStep(0); parts = []; clearDots(); done = false; cur = i;
+  T.earned = T.claimed = T.back = 0;
+  for (const w of YEAR.slice(0, i)) { const s = shares(w), kD = Math.round(w.paid * rate()), kC = Math.round(w.cc * rate()); T.earned += s.p; T.claimed += kD * s.d + kC * s.c; }
+  T.back = T.earned - T.claimed; T.wallet = T.back;
+  T.source = i === 0 ? 0 : model === '1' ? PRINCIPAL : WITHDRAW - T.earned;
+  $('xTreasury').hidden = true; $('t4l').textContent = 'Going back to the treasury';
+  $('pState').textContent = 'closed'; $('pCount').textContent = 'No claims yet'; $('xPool').innerHTML = '&nbsp;';
+  setStrip(i);
+}
+
+async function intro(tok) {
+  const m1 = model === '1';
+  setStep(1); $('clkE').textContent = 'Before it starts'; $('clkW').innerHTML = '&nbsp;'; [...$('pips').children].forEach(p => p.classList.remove('on'));
+  say(m1 ? 'The treasury pays out 75M ₳ once. It goes into a stake pool.' : 'The treasury pays out 2M ₳ for the year.',
+      m1 ? 'That money is never spent. From here on, the programme runs on what it earns.' : 'A governance action, approved like any other treasury withdrawal.');
+  await sleep(700, tok);
+  burst(link(nT, nP), 14, 1000, 22); await sleep(1000, tok);
+  T.source = m1 ? PRINCIPAL : WITHDRAW; pulse(nP);
+  await sleep(1900, tok);
+}
+
+function claimOne(d, amt, tok, tally, delay) {
+  coin(() => [ctr(d), vertical() ? { x: R(nPortal).x + R(nPortal).w / 2, y: R(nPortal).y + R(nPortal).h } : { x: R(nPortal).x + R(nPortal).w, y: R(nPortal).y + R(nPortal).h / 2 }], 420, { kind: 'req', delay, done() {
+    if (tok !== run) return;
+    nPortal.classList.add('flash'); setTimeout(() => nPortal.classList.remove('flash'), 160);
+    tally.n++; $('pCount').textContent = `${tally.n} of ${tally.of} claims paid`;
+    T.wallet -= amt;
+    coin(() => [out(nW), ctr(d)], 520, { done() { if (tok !== run) return; d.classList.add('pd'); T.claimed += amt; counts(); } });
+  } });
+}
+
+async function windowSeq(i, tok) {
+  const w = YEAR[i], s = shares(w), m1 = model === '1', props = Math.max(w.n, w.nC);
+  cur = i; setStrip(i); clearDots(); $('pState').textContent = 'closed'; $('pCount').textContent = 'Waiting for the round to end';
+  for (let k = 0; k < 3; k++) {
+    const e = w.s + k, days = `Days ${k * 5 + 1}–${k * 5 + 5}`; clock(e, w, k, i); setStep(2);
+    say(m1 ? `${days}: the stake pool earns ${ada(s.p / 3)} in rewards.` : `${days}: ${ada(s.p / 3)} of the budget is released.`,
+        (m1 ? 'They move to the claim wallet. ' : 'It moves to the claim wallet. ') + (props ? `Meanwhile, representatives are voting on ${pl(props, 'proposal')}.` : 'No proposals are finishing in this round.'));
+    pulse(nP); $('xPool').innerHTML = (m1 ? 'Rewards this epoch ' : 'Released this epoch ') + '<b>+' + ada(s.p / 3) + '</b>';
+    burst(link(nP, nW), 7, 650); if (!m1) T.source -= s.p / 3;
+    if (props) for (const d of shuffle(dots.slice()).slice(0, 36)) { d.classList.add('vote'); setTimeout(() => d.classList.remove('vote'), 500); }
+    await sleep(600, tok); T.wallet += s.p / 3; T.earned += s.p / 3; pulse(nW);
+    await sleep(700, tok);
+  }
+  // window closes: who voted on everything?
+  for (let k = 0; k < w.paid; k++) dots[k].classList.add('el');
+  for (let k = 0; k < w.cc; k++) seats[k].classList.add('el');
+  counts(); T.back += s.p - w.paid * s.d - w.cc * s.c; setStep(3);
+  if (!w.paid && !w.cc) {
+    say('The round is over. No proposals finished, so nobody is paid.', `This round's ${ada(s.p)} is kept aside for the treasury.`);
+    await sleep(2600, tok); return;
+  }
+  $('pState').textContent = 'open';
+  const who = [w.paid && pl(w.paid, 'DRep'), w.cc && pl(w.cc, 'committee member')].filter(Boolean).join(' and ');
+  say(`The round is over. ${who} voted on every proposal.`,
+      (w.paid ? `Each DRep can collect ${ada(s.d)}` : '') + (w.paid && w.cc ? ', each ' : w.cc ? 'Each ' : '') + (w.cc ? `committee member ${ada(s.c)}` : '') + '. The same for everyone, however much voting power they have.');
+  $('pCount').textContent = `${w.paid + w.cc} can claim`;
+  await sleep(2600, tok);
+  // claims
+  const kD = Math.round(w.paid * rate()), kC = Math.round(w.cc * rate());
+  const list = shuffle([...shuffle(dots.slice(0, w.paid)).slice(0, kD).map(d => [d, s.d]), ...shuffle(seats.slice(0, w.cc)).slice(0, kC).map(d => [d, s.c])]);
+  const tally = { n: 0, of: w.paid + w.cc };
+  setStep(4);
+  say('Nothing is sent automatically. Each one has to claim through the portal.', `${kD + kC} of ${w.paid + w.cc} ask for their share, and the claim wallet pays them.`);
+  const gap = Math.min(70, 1700 / Math.max(1, list.length));
+  list.forEach(([d, amt], k) => claimOne(d, amt, tok, tally, k * gap));
+  await sleep(list.length * gap + 1300, tok);
+  const left = (w.paid - kD) * s.d + (w.cc - kC) * s.c; T.back += left;
+  $('pState').textContent = 'closed';
+  if (left > 1) { say(`${w.paid + w.cc - kD - kC} did not claim in time.`, `Their ${ada(left)} stays in the wallet and goes back to the treasury.`); await sleep(1500, tok); }
+}
+
+async function finale(tok) {
+  const m1 = model === '1';
+  setStep(5);
+  if (!m1) { T.back += T.source; T.source = 0; }
+  say(`The year is over. ${ada(T.back)} that nobody earned or claimed goes back to the treasury.`,
+      m1 ? 'And the 75M ₳ is still staked, ready to fund the next year.' : 'If the programme is renewed, it is taken off next year\'s request instead.');
+  await sleep(900, tok);
+  burst(lane, 22, 1700, 10); await sleep(1500, tok);
+  T.wallet = 0; pulse(nT);
+  $('xTreasury').hidden = false; $('vReturned').textContent = ada(T.back); $('t4l').textContent = 'Returned to the treasury';
+  await sleep(1300, tok);
+  say(`${ada(T.claimed)} paid to representatives who showed up. ${ada(T.back)} returned.`,
+      m1 ? 'The treasury\'s 75M ₳ is untouched.' : 'The year cost less than the 2M ₳ it was given.');
+  done = true; playing = false; setPlayBtn();
+}
+
+function setPlayBtn() { $('btnPlay').textContent = done ? 'Replay' : playing ? 'Pause' : 'Play'; }
+async function start(i) {
+  const tok = ++run; reset(i); begun = true; playing = true; setPlayBtn();
+  try {
+    if (i === 0) await intro(tok);
+    for (let k = i; k < YEAR.length; k++) await windowSeq(k, tok);
+    await finale(tok);
+  } catch (e) { if (e !== CANCEL) throw e; }
+}
+let begun = false;
+$('btnPlay').onclick = () => { if (done || !begun) return start(0); playing = !playing; setPlayBtn(); };
+$('btnRestart').onclick = () => start(0);
+for (const b of document.querySelectorAll('[data-sp]')) b.onclick = () => { speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+$('rate').oninput = () => $('oRate').textContent = $('rate').value + '%';
+for (const b of $('modelSeg').children) b.onclick = () => { model = b.dataset.m; modelText(); demo('idle'); start(0); };
+
+// ── claim portal mock-up ─────────────────────────────────────────────────────
+const LAST = YEAR[YEAR.length - 1];
+const PROPS = [['Treasury', 'AURORA: Open infrastructure for bringing real credit markets to Cardano'], ['Treasury', 'Treasury withdrawal (no title on chain)'], ['Info', 'Info action (no title on chain)']];
+const WHO = {
+  all:    { t: 'A DRep who voted on everything', s: '2.4M ₳ of voting power, voted on all three proposals', ok: true,
+            c: [['y', 'Registered as a DRep', ''], ['y', 'At least 100,000 ₳ of voting power', '2,400,000 ₳'], ['y', 'Voted on every proposal that closed', '3 of 3'], ['y', 'Among the 200 largest who qualified', LAST.paid + ' qualified']] },
+  missed: { t: 'A DRep who missed one vote', s: '18M ₳ of voting power, voted on two of three', ok: false,
+            why: 'One of the three proposals closed without your vote. Yes, No and Abstain all count, but every proposal needs one. Size makes no difference.',
+            c: [['y', 'Registered as a DRep', ''], ['y', 'At least 100,000 ₳ of voting power', '18,000,000 ₳'], ['n', 'Voted on every proposal that closed', '2 of 3'], ['s', 'Among the 200 largest who qualified', 'not checked']] },
+  small:  { t: 'A DRep below the minimum', s: '40,000 ₳ of voting power, voted on all three', ok: false,
+            why: 'You voted on everything, but the programme asks for at least 100,000 ₳ of voting power. That keeps one person from collecting many shares with many tiny DReps.',
+            c: [['y', 'Registered as a DRep', ''], ['n', 'At least 100,000 ₳ of voting power', '40,000 ₳'], ['y', 'Voted on every proposal that closed', '3 of 3'], ['s', 'Among the 200 largest who qualified', 'not checked']] },
+  cc:     { t: 'A committee member', s: 'Seated on the Constitutional Committee, voted on all three', ok: true, cc: true,
+            c: [['y', 'Seated on the Constitutional Committee', ''], ['y', 'Voted on every proposal the committee could vote on', '3 of 3']] },
+};
+let who = 'all', dRun = 0;
+for (const k in WHO) { const b = document.createElement('button'); b.dataset.k = k; b.innerHTML = `<b>${WHO[k].t}</b><span>${WHO[k].s}</span>`; b.onclick = () => { who = k; demo('idle'); }; $('who').appendChild(b); }
+const MARK = { y: '✓', n: '✕', s: '–' }, MARKL = { y: 'Passed', n: 'Failed', s: 'Skipped' };
+function demo(state) {
+  const tok = ++dRun, p = WHO[who], s = shares(LAST), amt = ada(p.cc ? s.c : s.d), sc = $('screen');
+  for (const b of $('who').children) b.setAttribute('aria-pressed', b.dataset.k === who);
+  const step = { idle: 0, checking: 1, result: 2, signing: 2, paid: 3 }[state];
+  [...$('steps').children].forEach((x, j) => x.classList.toggle('on', j <= step));
+  $('chip').textContent = state === 'idle' ? 'Not connected' : 'addr1q…7xk2 connected'; $('chip').classList.toggle('on', state !== 'idle');
+  const checks = () => `<ul class="checks">${p.c.map(c => `<li><b class="mk ${c[0]}" aria-label="${MARKL[c[0]]}">${MARK[c[0]]}</b><span>${c[1]}</span><em>${c[2]}</em></li>`).join('')}</ul>`;
+  if (state === 'idle') {
+    sc.innerHTML = `<h3>Window ${YEAR.length} has closed</h3><p>Epochs ${LAST.s}–${LAST.s + 2}. Three proposals finished. Claims are open until the end of epoch ${LAST.s + 6}.</p>
+      <ul class="props">${PROPS.map(x => `<li><small>${x[0]}</small><span>${x[1]}</span></li>`).join('')}</ul><div class="grow"></div><button class="primary" id="go">Connect wallet</button>`;
+    $('go').onclick = () => demo('checking');
+  } else if (state === 'checking') {
+    sc.innerHTML = `<h3>Checking your votes…</h3><p>The portal reads your record straight from the chain.</p>${checks()}`;
+    const li = [...sc.querySelectorAll('li')];
+    li.forEach((x, j) => setTimeout(() => { if (tok === dRun) x.classList.add('in'); }, 350 + j * 520));
+    setTimeout(() => { if (tok === dRun) demo('result'); }, 600 + li.length * 520);
+  } else if (state === 'result') {
+    sc.innerHTML = p.ok
+      ? `<div class="amount"><b>${amt}</b><span>ready to claim for this window</span></div>${checks()}<div class="grow"></div><button class="primary" id="go">Claim ${amt}</button>`
+      : `<div class="amount no"><b>Nothing to claim</b><span>for this window</span></div>${checks()}<p>${p.why}</p><p>The next window closes at the end of epoch ${LAST.s + 5}. Your share from this one goes back to the treasury.</p><div class="grow"></div><button id="go">Try another example</button>`;
+    sc.querySelectorAll('li').forEach(x => x.classList.add('in'));
+    $('go').onclick = () => p.ok ? demo('signing') : demo('idle');
+  } else if (state === 'signing') {
+    sc.innerHTML = `<h3>Confirm in your wallet</h3><p>You sign to prove the claim comes from you. The claim wallet then sends your share.</p><div class="spin" role="status" aria-label="Waiting for signature"></div><p style="text-align:center">Waiting for signature…</p>`;
+    setTimeout(() => { if (tok === dRun) demo('paid'); }, 1700);
+  } else {
+    sc.innerHTML = `<div class="amount"><b>${amt} paid</b><span>sent from the claim wallet to your address</span></div>
+      <p>That is the whole process. Come back after the next window, epochs ${LAST.s + 3}–${LAST.s + 5}.</p>
+      <p class="mono">Demo transaction · 8f3a…c21e · nothing was sent</p><div class="grow"></div><button id="go">Start over</button>`;
+    $('go').onclick = () => demo('idle');
+  }
+}
+
+modelText(); demo('idle'); resize(); requestAnimationFrame(frame);
+reset(0); $('clkE').textContent = 'One real year'; $('clkW').textContent = '24 rounds of 15 days';
+say('Press Start to watch one year play out, 15 days at a time.', 'Follow the blue dots: they are the money. Every number comes from what really happened on Cardano.');
+</script>
+</body>
+</html>

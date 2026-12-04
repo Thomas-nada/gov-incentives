@@ -235,6 +235,7 @@ const NAV = [
   { id: 'epochs',   label: 'Epochs',   icon: 'calendar-range' },
   { id: 'explorer', label: 'Explorer', icon: 'table-2' },
   { id: 'docs',     label: 'Docs',     icon: 'book-open' },
+  { id: 'walkthrough', label: 'Walkthrough', icon: 'play-circle', href: 'simulator/flow.html' },
   { id: 'simulator', label: 'Simulator', icon: 'flask-conical', href: 'simulator/' },
 ];
 
@@ -391,6 +392,7 @@ function renderFooter() {
         ])}
         ${footerColumn('Resources', [
           ['Documentation', '#docs'], ['Eligibility rules', '#docs'],
+          ['Animated walkthrough', 'simulator/flow.html'],
           ['Mainnet simulator', 'simulator/'],
           ['Treasury stake pool', p.stake_pool ? explorer.pool(p.stake_pool.pool_id) : '#docs', true],
           ['Service status', p.status_url || '#docs', true],
